@@ -1,1 +1,130 @@
-export {}
+import type { AnixartResponse } from './api'
+
+export interface ReleaseCategory {
+  id: number
+  name: string
+}
+
+export interface ReleaseStatus {
+  id: number
+  name: string
+}
+
+export interface ReleaseRelated {
+  id: number
+  name: string
+  name_ru: string | null
+  description: string | null
+  image: string | null
+  images: string[] | null
+  release_count: number
+}
+
+export interface ReleaseEpisodeLastUpdate {
+  last_episode_update_date: number
+  last_episode_update_name: string | null
+  last_episode_source_update_id: number
+  last_episode_source_update_name: string | null
+  last_episode_type_update_id: number
+  lastEpisodeTypeUpdateName: string | null
+}
+
+export interface Release {
+  id: number
+  title_ru: string | null
+  title_original: string | null
+  title_alt: string | null
+  poster: string | null
+  image: string | null
+  description: string | null
+  note: string | null
+  genres: string | null
+  year: string | null
+  country: string | null
+  studio: string | null
+  source: string | null
+  author: string | null
+  director: string | null
+  translators: string | null
+  release_date: string | null
+  grade: number | null
+  rating: number
+  vote_count: number
+  vote_1_count: number
+  vote_2_count: number
+  vote_3_count: number
+  vote_4_count: number
+  vote_5_count: number
+  your_vote: number | null
+  episodes_released: number | null
+  episodes_total: number | null
+  duration: number
+  season: number
+  broadcast: number
+  status: ReleaseStatus | null
+  category: ReleaseCategory | null
+  related: ReleaseRelated | null
+  is_favorite: boolean
+  is_viewed: boolean
+  is_adult: boolean
+  is_deleted: boolean
+  is_play_disabled: boolean
+  is_tpp_disabled: boolean
+  is_view_blocked: boolean
+  profile_list_status: number | null
+  status_id: number
+  age_rating: number
+  creation_date: number
+  last_update_date: number
+  aired_on_date: number
+  last_view_timestamp: number
+  favorites_count: number
+  watching_count: number
+  plan_count: number
+  completed_count: number
+  hold_on_count: number
+  dropped_count: number
+  comment_count: number
+  comments_count: number
+  collection_count: number
+  related_count: number
+  screenshots: string[]
+  screenshot_images: string[]
+  related_releases: Release[]
+  recommended_releases: Release[]
+  episode_last_update: ReleaseEpisodeLastUpdate | null
+}
+
+export interface ReleaseFilterRequest {
+  sort?: number | null
+  status_id?: number | null
+  category_id?: number | null
+  genres?: string[] | null
+  start_year?: number | null
+  end_year?: number | null
+  country?: string | null
+  studio?: string | null
+  season?: number | null
+  episodes_from?: number | null
+  episodes_to?: number | null
+  episode_duration_from?: number | null
+  episode_duration_to?: number | null
+  age_ratings?: number[] | null
+  is_genres_exclude_mode_enabled?: boolean
+  profile_list_exclusions?: number[] | null
+  types?: number[] | null
+}
+
+export interface ReleaseSearchRequest {
+  query: string
+  searchBy?: number
+}
+
+export interface ReleaseSearchV2Response extends AnixartResponse {
+  related: ReleaseRelated | null
+  releases: Release[]
+}
+
+export interface ReleaseDetailsResponse extends AnixartResponse {
+  release: Release | null
+}
