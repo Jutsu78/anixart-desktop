@@ -1,21 +1,28 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
   ArrowLeft,
   Bookmark,
+  Check,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Clock,
   ExternalLink,
+  Eye,
   Film,
   FolderPlus,
-  Heart,
   Info,
   MessageSquare,
   Mic,
+  PauseCircle,
   Play,
+  Plus,
   RefreshCw,
-  Star
+  Star,
+  XCircle
 } from 'lucide-react'
+import type { BookmarkListStatus } from '@shared/types/auth'
 import type { Release, ReleaseVideo } from '@shared/types/release'
 import { ReleaseComments } from '../components/ReleaseComments'
 import { ReleaseFranchise } from '../components/ReleaseFranchise'
@@ -23,6 +30,12 @@ import { ReleaseRatingsLists } from '../components/ReleaseRatingsLists'
 import { ScreenshotLightbox } from '../components/ScreenshotLightbox'
 import { WatchModal, type WatchInitialSelection } from '../components/WatchModal'
 import { SEASON_LABELS } from '../constants/catalog'
+import {
+  useDeleteReleaseVote,
+  useSetReleaseListStatus,
+  useSetReleaseVote,
+  useToggleReleaseFavorite
+} from '../hooks/useBookmarks'
 import {
   FALLBACK_PLAYBACK_SETTINGS,
   usePlaybackSettings,
@@ -44,19 +57,153 @@ import {
 
 interface ReleasePageProps {
   releaseId: number
+  isAuthenticated: boolean
+  onOpenAuth: () => void
   onBack: () => void
   onOpenRelease: (releaseId: number) => void
   onSelectGenre: (genre: string) => void
 }
 
 const LIST_STATUS_MENU = [
-  { id: 0, label: 'Не смотрю', color: '#71717A' },
-  { id: 1, label: BOOKMARK_STATUS_STYLES[1].label, color: BOOKMARK_STATUS_STYLES[1].color },
-  { id: 2, label: BOOKMARK_STATUS_STYLES[2].label, color: BOOKMARK_STATUS_STYLES[2].color },
-  { id: 3, label: BOOKMARK_STATUS_STYLES[3].label, color: BOOKMARK_STATUS_STYLES[3].color },
-  { id: 4, label: BOOKMARK_STATUS_STYLES[4].label, color: BOOKMARK_STATUS_STYLES[4].color },
-  { id: 5, label: BOOKMARK_STATUS_STYLES[5].label, color: BOOKMARK_STATUS_STYLES[5].color }
+  { id: 0 as const, label: 'Не смотрю', color: '#71717A', icon: Plus },
+  {
+    id: 1 as const,
+    label: BOOKMARK_STATUS_STYLES[1].label,
+    color: BOOKMARK_STATUS_STYLES[1].color,
+    icon: Eye
+  },
+  {
+    id: 2 as const,
+    label: BOOKMARK_STATUS_STYLES[2].label,
+    color: BOOKMARK_STATUS_STYLES[2].color,
+    icon: Clock
+  },
+  {
+    id: 3 as const,
+    label: BOOKMARK_STATUS_STYLES[3].label,
+    color: BOOKMARK_STATUS_STYLES[3].color,
+    icon: CheckCircle2
+  },
+  {
+    id: 4 as const,
+    label: BOOKMARK_STATUS_STYLES[4].label,
+    color: BOOKMARK_STATUS_STYLES[4].color,
+    icon: PauseCircle
+  },
+  {
+    id: 5 as const,
+    label: BOOKMARK_STATUS_STYLES[5].label,
+    color: BOOKMARK_STATUS_STYLES[5].color,
+    icon: XCircle
+  }
 ] as const
+
+interface ListStatusBottomSheetProps {
+  open: boolean
+  activeStatusId: number
+  isSaving: boolean
+  onClose: () => void
+  onSelect: (statusId: 0 | BookmarkListStatus) => void
+}
+
+function ListStatusBottomSheet({
+  open,
+  activeStatusId,
+  isSaving,
+  onClose,
+  onSelect
+}: ListStatusBottomSheetProps): React.JSX.Element | null {
+  useEffect(() => {
+    if (!open) {
+      return
+    }
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [open, onClose])
+
+  if (!open) {
+    return null
+  }
+
+  return (
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px]"
+    >
+      <div
+        onClick={(event) => event.stopPropagation()}
+        className="w-full max-w-md animate-[anix-sheet-up_180ms_ease-out] rounded-t-3xl border-x border-t border-white/10 bg-[#18181B] px-3 pt-3 pb-4 shadow-2xl"
+      >
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/25" />
+
+        <div className="space-y-1">
+          {LIST_STATUS_MENU.map((status) => {
+            const isSelected = activeStatusId === status.id
+            return (
+              <button
+                key={status.id}
+                type="button"
+                disabled={isSaving}
+                onClick={() => onSelect(status.id)}
+                style={isSelected ? { backgroundColor: `${status.color}22` } : undefined}
+                className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left text-sm font-medium transition-colors disabled:opacity-60 ${
+                  isSelected ? 'text-white' : 'text-zinc-200 hover:bg-[#222226]'
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <span
+                    className="h-3 w-3 shrink-0 rounded-full"
+                    style={{ backgroundColor: status.color }}
+                  />
+                  <span>{status.label}</span>
+                </span>
+                {isSelected && (
+                  <Check className="h-4 w-4 shrink-0" style={{ color: status.color }} />
+                )}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const BLOCKED_VIDEO_HOSTS = ['vk.com', 'vk.ru', 'vkvideo.ru', 'vkuservideo.net', 'userapi.com']
+
+function isAllowedReleaseVideo(video: ReleaseVideo): boolean {
+  const hostingName = (video.hosting?.name ?? '').toLowerCase()
+  if (
+    hostingName.includes('вконтакте') ||
+    /\bvk\b/.test(hostingName) ||
+    hostingName.includes('vkvideo')
+  ) {
+    return false
+  }
+  const urlsToCheck = [video.url, video.player_url, video.image]
+  for (const raw of urlsToCheck) {
+    if (!raw) {
+      continue
+    }
+    try {
+      const host = new URL(raw).hostname.toLowerCase()
+      if (BLOCKED_VIDEO_HOSTS.some((blocked) => host === blocked || host.endsWith(`.${blocked}`))) {
+        return false
+      }
+    } catch {
+      const lower = raw.toLowerCase()
+      if (lower.includes('vk.com') || lower.includes('vkvideo')) {
+        return false
+      }
+    }
+  }
+  return true
+}
 
 function buildDetailsRows(release: Release): { label: string; value: string }[] {
   const rows: { label: string; value: string }[] = []
@@ -187,6 +334,8 @@ function ReleaseVideoCard({ video, fallbackTitle }: ReleaseVideoCardProps): Reac
 
 export function ReleasePage({
   releaseId,
+  isAuthenticated,
+  onOpenAuth,
   onBack,
   onOpenRelease,
   onSelectGenre
@@ -209,6 +358,10 @@ export function ReleasePage({
   const videosQuery = useReleaseVideos(releaseId)
   const playbackStateQuery = useReleasePlaybackState(releaseId)
   const playbackSettingsQuery = usePlaybackSettings()
+  const setListStatus = useSetReleaseListStatus()
+  const toggleFavorite = useToggleReleaseFavorite()
+  const setVote = useSetReleaseVote()
+  const deleteVote = useDeleteReleaseVote()
 
   const handlePosterRef = useCallback((node: HTMLImageElement | null) => {
     if (node && node.complete && node.naturalWidth > 0) {
@@ -219,7 +372,12 @@ export function ReleasePage({
   const release = releaseQuery.data
   const videoBlocks = useMemo(() => {
     const blocks = videosQuery.data?.blocks ?? []
-    return blocks.filter((block) => block.videos.length > 0)
+    return blocks
+      .map((block) => ({
+        ...block,
+        videos: block.videos.filter(isAllowedReleaseVideo)
+      }))
+      .filter((block) => block.videos.length > 0)
   }, [videosQuery.data?.blocks])
 
   const selectedVideoBlock = useMemo(() => {
@@ -501,61 +659,76 @@ export function ReleasePage({
                   </div>
 
                   <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    <div className="relative">
-                      <button
-                        type="button"
-                        onClick={() => setStatusMenuOpen((prev) => !prev)}
-                        className="flex w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-white/[0.08] bg-[#18181B]/90 px-3 py-2.5 text-center transition-colors hover:bg-[#222226]"
-                      >
-                        <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-100">
-                          <span
-                            className="h-2.5 w-2.5 rounded-full"
-                            style={{ backgroundColor: currentListStatus.color }}
+                    <button
+                      type="button"
+                      disabled={setListStatus.isPending}
+                      onClick={() => {
+                        if (!isAuthenticated) {
+                          onOpenAuth()
+                          return
+                        }
+                        setStatusMenuOpen(true)
+                      }}
+                      style={
+                        currentListStatus.id !== 0
+                          ? {
+                              backgroundColor: `${currentListStatus.color}20`,
+                              borderColor: `${currentListStatus.color}55`,
+                              color: currentListStatus.color
+                            }
+                          : undefined
+                      }
+                      className={`flex w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border px-3 py-2.5 text-center transition-colors disabled:opacity-60 ${
+                        currentListStatus.id !== 0
+                          ? 'font-medium hover:opacity-90'
+                          : 'border-white/[0.08] bg-[#18181B]/90 text-zinc-300 hover:bg-[#222226]'
+                      }`}
+                    >
+                      {(() => {
+                        const StatusIcon = currentListStatus.icon
+                        return (
+                          <StatusIcon
+                            className={`h-4 w-4 ${currentListStatus.id === 0 ? 'text-zinc-400' : ''}`}
                           />
-                          <Bookmark className="h-3.5 w-3.5 text-zinc-300" />
-                        </div>
-                        <span className="truncate text-xs text-zinc-300">
-                          {currentListStatus.label}
-                        </span>
-                      </button>
-
-                      {statusMenuOpen && (
-                        <div className="absolute top-full left-0 z-30 mt-2 w-56 rounded-2xl border border-white/[0.1] bg-[#18181B] p-2 shadow-2xl">
-                          {LIST_STATUS_MENU.map((status) => (
-                            <button
-                              key={status.id}
-                              type="button"
-                              onClick={() => {
-                                setStatusMenuOpen(false)
-                                triggerGuestHint(
-                                  `Статус «${status.label}»: синхронизация списков доступна после входа в аккаунт.`
-                                )
-                              }}
-                              className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-zinc-200 transition-colors hover:bg-[#222226]"
-                            >
-                              <span
-                                className="h-2.5 w-2.5 shrink-0 rounded-full"
-                                style={{ backgroundColor: status.color }}
-                              />
-                              <span>{status.label}</span>
-                            </button>
-                          ))}
-                          <div className="mt-1.5 border-t border-white/[0.06] px-3 pt-2 pb-1 text-[11px] text-zinc-500">
-                            В гостевом режиме изменения не сохраняются
-                          </div>
-                        </div>
-                      )}
-                    </div>
+                        )
+                      })()}
+                      <span className="truncate text-xs">
+                        {currentListStatus.id === 0 ? 'В список' : currentListStatus.label}
+                      </span>
+                    </button>
 
                     <button
                       type="button"
-                      onClick={() =>
-                        triggerGuestHint('Добавление в «Избранное» доступно после входа в аккаунт.')
-                      }
-                      className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-white/[0.08] bg-[#18181B]/90 px-3 py-2.5 text-center transition-colors hover:bg-[#222226]"
+                      disabled={toggleFavorite.isPending}
+                      onClick={() => {
+                        if (!isAuthenticated) {
+                          triggerGuestHint(
+                            'Добавление в «Избранное» доступно после входа в аккаунт.'
+                          )
+                          return
+                        }
+                        toggleFavorite.mutate(
+                          {
+                            releaseId: release.id,
+                            isFavorite: !release.is_favorite
+                          },
+                          {
+                            onError: (err) => triggerGuestHint(err.message)
+                          }
+                        )
+                      }}
+                      className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border px-3 py-2.5 text-center transition-colors disabled:opacity-60 ${
+                        release.is_favorite
+                          ? 'border-amber-500/45 bg-amber-500/20 text-amber-300 hover:bg-amber-500/25'
+                          : 'border-white/[0.08] bg-[#18181B]/90 text-zinc-300 hover:bg-[#222226]'
+                      }`}
                     >
-                      <Heart className="h-4 w-4 text-zinc-300" />
-                      <span className="text-xs text-zinc-300">
+                      <Bookmark
+                        className={`h-4 w-4 ${
+                          release.is_favorite ? 'fill-current text-[#F59E0B]' : 'text-zinc-400'
+                        }`}
+                      />
+                      <span className="text-xs">
                         Избранное • {formatRussianCompact(release.favorites_count)}
                       </span>
                     </button>
@@ -593,13 +766,27 @@ export function ReleasePage({
                         <Info className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
                         {guestHint}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => setGuestHint(null)}
-                        className="cursor-pointer text-zinc-500 hover:text-zinc-200"
-                      >
-                        Скрыть
-                      </button>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {!isAuthenticated && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setGuestHint(null)
+                              onOpenAuth()
+                            }}
+                            className="cursor-pointer rounded-full bg-[#EAEAEA] px-3 py-1 text-[11px] font-semibold text-[#111113] hover:bg-white"
+                          >
+                            Войти
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setGuestHint(null)}
+                          className="cursor-pointer text-zinc-500 hover:text-zinc-200"
+                        >
+                          Скрыть
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -740,7 +927,23 @@ export function ReleasePage({
 
               <ReleaseFranchise release={release} onOpenRelease={onOpenRelease} />
 
-              <ReleaseRatingsLists release={release} />
+              <ReleaseRatingsLists
+                release={release}
+                isAuthenticated={isAuthenticated}
+                isVoting={setVote.isPending || deleteVote.isPending}
+                onRequireAuth={onOpenAuth}
+                onSetVote={(vote) => {
+                  setVote.mutate(
+                    { releaseId: release.id, vote },
+                    { onError: (err) => triggerGuestHint(err.message) }
+                  )
+                }}
+                onDeleteVote={() => {
+                  deleteVote.mutate(release.id, {
+                    onError: (err) => triggerGuestHint(err.message)
+                  })
+                }}
+              />
 
               {release.recommended_releases.length > 0 && (
                 <section className="rounded-2xl border border-white/[0.08] bg-[#18181B] p-5">
@@ -831,6 +1034,26 @@ export function ReleasePage({
         </div>
       </div>
 
+      <ListStatusBottomSheet
+        open={statusMenuOpen}
+        activeStatusId={currentListStatus.id}
+        isSaving={setListStatus.isPending}
+        onClose={() => setStatusMenuOpen(false)}
+        onSelect={(statusId) => {
+          setStatusMenuOpen(false)
+          setListStatus.mutate(
+            {
+              releaseId: release.id,
+              status: statusId,
+              previousStatus: release.profile_list_status
+            },
+            {
+              onError: (err) => triggerGuestHint(err.message)
+            }
+          )
+        }}
+      />
+
       <ScreenshotLightbox
         images={screenshots}
         activeIndex={lightboxIndex}
@@ -842,6 +1065,7 @@ export function ReleasePage({
         open={watchOpen}
         releaseId={release.id}
         releaseTitle={title}
+        isAuthenticated={isAuthenticated}
         initialSelection={watchInitialSelection}
         onClose={() => {
           setWatchOpen(false)

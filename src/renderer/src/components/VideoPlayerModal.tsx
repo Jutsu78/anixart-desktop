@@ -32,6 +32,7 @@ import type {
   QualityPriority,
   VideoStreamSource
 } from '@shared/types/player'
+import { useSetEpisodeWatched } from '../hooks/useBookmarks'
 import {
   FALLBACK_PLAYBACK_SETTINGS,
   useExtractEpisodeStreams,
@@ -46,6 +47,7 @@ import { formatPlayerTime } from '../utils/format'
 export interface VideoPlayerModalProps {
   releaseId: number
   releaseTitle: string
+  isAuthenticated: boolean
   voiceover: EpisodeType
   source: EpisodeSource
   episodes: Episode[]
@@ -124,6 +126,7 @@ function getEpisodeTitle(episode: Episode): string {
 export function VideoPlayerModal({
   releaseId,
   releaseTitle,
+  isAuthenticated,
   voiceover,
   source,
   episodes,
@@ -166,6 +169,7 @@ export function VideoPlayerModal({
   const pendingAutoplayRef = useRef<boolean>(true)
   const lastSavedAtRef = useRef<number>(0)
   const autoSkippedKeysRef = useRef<Set<string>>(new Set())
+  const serverSyncedPositionsRef = useRef<Set<number>>(new Set())
   const mediaErrorRecoveredRef = useRef<boolean>(false)
   const audioPropsRef = useRef({
     playbackRate: 1,
@@ -188,6 +192,8 @@ export function VideoPlayerModal({
   const saveProgress = useSaveEpisodeProgress()
   const { mutate: saveProgressMutate } = saveProgress
   const toggleWatched = useToggleEpisodeWatched()
+  const setServerWatched = useSetEpisodeWatched()
+  const { mutate: setServerWatchedMutate } = setServerWatched
 
   const settings: PlaybackSettings = settingsQuery.data ?? FALLBACK_PLAYBACK_SETTINGS
   const releaseState = releaseStateQuery.data
@@ -313,6 +319,26 @@ export function VideoPlayerModal({
     }
   }, [releaseId, voiceover.id, voiceover.name, source.id, source.name, saveProgressMutate])
 
+  const syncWatchedToServer = useCallback(
+    (episode: Episode) => {
+      if (!isAuthenticated) {
+        return
+      }
+      if (episode.is_watched || serverSyncedPositionsRef.current.has(episode.position)) {
+        return
+      }
+      serverSyncedPositionsRef.current.add(episode.position)
+      setServerWatchedMutate({
+        releaseId,
+        sourceId: source.id,
+        position: episode.position,
+        isWatched: true,
+        addToHistory: true
+      })
+    },
+    [isAuthenticated, releaseId, source.id, setServerWatchedMutate]
+  )
+
   useEffect(() => {
     if (useWebPlayer && currentEpisode) {
       const savedEntry = savedTimeByPositionRef.current[String(currentEpisode.position)]
@@ -327,6 +353,7 @@ export function VideoPlayerModal({
         timeSec: savedEntry?.timeSec ?? 0,
         durationSec: savedEntry?.durationSec ?? 0
       })
+      syncWatchedToServer(currentEpisode)
     }
   }, [
     useWebPlayer,
@@ -336,7 +363,8 @@ export function VideoPlayerModal({
     voiceover.name,
     source.id,
     source.name,
-    saveProgressMutate
+    saveProgressMutate,
+    syncWatchedToServer
   ])
 
   const resetHideTimer = useCallback(() => {
@@ -705,6 +733,10 @@ export function VideoPlayerModal({
         video.currentTime = endingSegment.end
         setCurrentTime(endingSegment.end)
       }
+    }
+
+    if (currentEpisode && nowDur > 0 && nowTime / nowDur >= 0.85) {
+      syncWatchedToServer(currentEpisode)
     }
 
     if (Date.now() - lastSavedAtRef.current >= 5000 && nowTime > 0) {
@@ -1077,6 +1109,9 @@ export function VideoPlayerModal({
             onTimeUpdate={handleTimeUpdate}
             onEnded={() => {
               persistProgressNow(duration, duration)
+              if (currentEpisode) {
+                syncWatchedToServer(currentEpisode)
+              }
               setIsPlaying(false)
               setControlsVisible(true)
             }}
@@ -1667,13 +1702,28 @@ export function VideoPlayerModal({
 
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      const nextWatched = !watched
                       toggleWatched.mutate({
                         releaseId,
                         position: ep.position,
-                        isWatched: !watched
+                        isWatched: nextWatched
                       })
-                    }
+                      if (isAuthenticated) {
+                        if (nextWatched) {
+                          serverSyncedPositionsRef.current.add(ep.position)
+                        } else {
+                          serverSyncedPositionsRef.current.delete(ep.position)
+                        }
+                        setServerWatchedMutate({
+                          releaseId,
+                          sourceId: source.id,
+                          position: ep.position,
+                          isWatched: nextWatched,
+                          addToHistory: nextWatched
+                        })
+                      }
+                    }}
                     title={watched ? 'Снять отметку просмотра' : 'Отметить просмотренной'}
                     className={`cursor-pointer p-1 ${
                       watched ? 'text-[#4CAF50]' : 'text-zinc-600 hover:text-zinc-300'

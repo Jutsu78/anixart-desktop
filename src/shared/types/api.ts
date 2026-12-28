@@ -14,8 +14,6 @@ export interface AnixartConfigUrlsResponse {
   should_use_mirror_urls: boolean
   google_auth_available: boolean
   telegram_auth_available: boolean
-  yandex_auth_available: boolean
-  vk_auth_available: boolean
   consent_required: boolean
 }
 

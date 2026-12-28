@@ -2,7 +2,9 @@ import { app, shell, BrowserWindow, nativeTheme } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
+import { anixartClient } from './api/client'
 import { registerIpcHandlers } from './ipc/register'
+import { loadAuthSession } from './services/authStore'
 import { setupNetworkInterceptors } from './services/videoNetwork'
 
 function createWindow(): void {
@@ -47,6 +49,11 @@ app.whenReady().then(() => {
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
   })
+
+  const savedSession = loadAuthSession()
+  if (savedSession) {
+    anixartClient.setToken(savedSession.token)
+  }
 
   setupNetworkInterceptors()
   registerIpcHandlers()

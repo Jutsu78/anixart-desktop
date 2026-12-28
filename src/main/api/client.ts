@@ -4,10 +4,17 @@ import type {
   AnixartResponse
 } from '@shared/types/api'
 import type {
+  BookmarkListStatus,
+  BookmarkSort,
+  CollectionItem,
+  SignInResponse
+} from '@shared/types/auth'
+import type {
   EpisodeSourcesResponse,
   EpisodesResponse,
   EpisodeTypesResponse
 } from '@shared/types/episode'
+import type { ProfileResponse } from '@shared/types/profile'
 import type {
   Release,
   ReleaseComment,
@@ -63,10 +70,12 @@ interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   query?: QueryParams
   body?: unknown
+  formBody?: Record<string, string>
   apiVersion?: AnixartApiVersion
   headers?: Record<string, string>
   expectCode?: boolean
   timeoutMs?: number
+  tokenOverride?: string | null
 }
 
 const DEFAULT_TIMEOUT_MS = 15000
@@ -104,15 +113,27 @@ export class AnixartClient {
     const timeoutMs = options.timeoutMs ?? this.timeoutMs
     const expectCode = options.expectCode ?? true
 
+    const effectiveToken = options.tokenOverride !== undefined ? options.tokenOverride : this.token
+
     const query: QueryParams = { ...options.query }
-    if (this.token) {
-      query.token = this.token
+    if (effectiveToken) {
+      query.token = effectiveToken
     }
 
     const url = buildEndpointUrl(this.baseUrl, path, query)
+    const extraHeaders: Record<string, string> = { ...(options.headers ?? {}) }
+    let requestBody: string | undefined
+
+    if (options.formBody !== undefined) {
+      extraHeaders['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8'
+      requestBody = new URLSearchParams(options.formBody).toString()
+    } else if (options.body !== undefined) {
+      requestBody = JSON.stringify(options.body)
+    }
+
     const headers = createAnixartHeaders({
       apiVersion: options.apiVersion,
-      extra: options.headers
+      extra: extraHeaders
     })
 
     const controller = new AbortController()
@@ -123,7 +144,7 @@ export class AnixartClient {
       response = await fetch(url, {
         method,
         headers,
-        body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+        body: requestBody,
         signal: controller.signal
       })
     } catch (error) {
@@ -198,6 +219,103 @@ export class AnixartClient {
     })
   }
 
+  signIn(login: string, password: string): Promise<SignInResponse> {
+    return this.request<SignInResponse>(ANIXART_ENDPOINTS.signIn, {
+      method: 'POST',
+      formBody: { login, password },
+      tokenOverride: null
+    })
+  }
+
+  getProfile(id: number, tokenOverride?: string | null): Promise<ProfileResponse> {
+    return this.request<ProfileResponse>(ANIXART_ENDPOINTS.profile(id), {
+      method: 'GET',
+      tokenOverride
+    })
+  }
+
+  getMyPreferences(tokenOverride?: string | null): Promise<AnixartResponse> {
+    return this.request<AnixartResponse>(ANIXART_ENDPOINTS.profilePreferenceMy, {
+      method: 'GET',
+      tokenOverride
+    })
+  }
+
+  getProfileList(
+    status: BookmarkListStatus,
+    page: number,
+    sort: BookmarkSort = 1
+  ): Promise<AnixartPageableResponse<Release>> {
+    return this.request<AnixartPageableResponse<Release>>(
+      ANIXART_ENDPOINTS.profileListMy(status, page),
+      {
+        method: 'GET',
+        query: { sort }
+      }
+    )
+  }
+
+  addToProfileList(status: BookmarkListStatus, releaseId: number): Promise<AnixartResponse> {
+    return this.request<AnixartResponse>(ANIXART_ENDPOINTS.profileListAdd(status, releaseId), {
+      method: 'GET'
+    })
+  }
+
+  removeFromProfileList(status: BookmarkListStatus, releaseId: number): Promise<AnixartResponse> {
+    return this.request<AnixartResponse>(ANIXART_ENDPOINTS.profileListDelete(status, releaseId), {
+      method: 'GET'
+    })
+  }
+
+  getFavorites(page: number, sort: BookmarkSort = 1): Promise<AnixartPageableResponse<Release>> {
+    return this.request<AnixartPageableResponse<Release>>(ANIXART_ENDPOINTS.favoriteAll(page), {
+      method: 'GET',
+      query: { sort }
+    })
+  }
+
+  addFavorite(releaseId: number): Promise<AnixartResponse> {
+    return this.request<AnixartResponse>(ANIXART_ENDPOINTS.favoriteAdd(releaseId), {
+      method: 'GET'
+    })
+  }
+
+  removeFavorite(releaseId: number): Promise<AnixartResponse> {
+    return this.request<AnixartResponse>(ANIXART_ENDPOINTS.favoriteDelete(releaseId), {
+      method: 'GET'
+    })
+  }
+
+  getHistory(page: number): Promise<AnixartPageableResponse<Release>> {
+    return this.request<AnixartPageableResponse<Release>>(ANIXART_ENDPOINTS.historyAll(page), {
+      method: 'GET'
+    })
+  }
+
+  addHistory(releaseId: number, sourceId: number, position: number): Promise<AnixartResponse> {
+    return this.request<AnixartResponse>(
+      ANIXART_ENDPOINTS.historyAdd(releaseId, sourceId, position),
+      {
+        method: 'GET'
+      }
+    )
+  }
+
+  removeHistory(releaseId: number): Promise<AnixartResponse> {
+    return this.request<AnixartResponse>(ANIXART_ENDPOINTS.historyDelete(releaseId), {
+      method: 'GET'
+    })
+  }
+
+  getFavoriteCollections(page: number): Promise<AnixartPageableResponse<CollectionItem>> {
+    return this.request<AnixartPageableResponse<CollectionItem>>(
+      ANIXART_ENDPOINTS.favoriteCollections(page),
+      {
+        method: 'GET'
+      }
+    )
+  }
+
   getFilterReleases(
     page: number,
     filter: ReleaseFilterRequest = {}
@@ -225,6 +343,18 @@ export class AnixartClient {
 
   getRelease(id: number): Promise<ReleaseDetailsResponse> {
     return this.request<ReleaseDetailsResponse>(ANIXART_ENDPOINTS.release(id), {
+      method: 'GET'
+    })
+  }
+
+  setReleaseVote(releaseId: number, vote: number): Promise<AnixartResponse> {
+    return this.request<AnixartResponse>(ANIXART_ENDPOINTS.releaseVoteAdd(releaseId, vote), {
+      method: 'GET'
+    })
+  }
+
+  deleteReleaseVote(releaseId: number): Promise<AnixartResponse> {
+    return this.request<AnixartResponse>(ANIXART_ENDPOINTS.releaseVoteDelete(releaseId), {
       method: 'GET'
     })
   }
@@ -283,6 +413,32 @@ export class AnixartClient {
       method: 'GET',
       query: sort !== undefined ? { sort } : undefined
     })
+  }
+
+  markEpisodeWatched(
+    releaseId: number,
+    sourceId: number,
+    position: number
+  ): Promise<AnixartResponse> {
+    return this.request<AnixartResponse>(
+      ANIXART_ENDPOINTS.episodeWatch(releaseId, sourceId, position),
+      {
+        method: 'POST'
+      }
+    )
+  }
+
+  markEpisodeUnwatched(
+    releaseId: number,
+    sourceId: number,
+    position: number
+  ): Promise<AnixartResponse> {
+    return this.request<AnixartResponse>(
+      ANIXART_ENDPOINTS.episodeUnwatch(releaseId, sourceId, position),
+      {
+        method: 'POST'
+      }
+    )
   }
 }
 

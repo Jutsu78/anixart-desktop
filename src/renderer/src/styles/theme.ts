@@ -9,11 +9,11 @@ export const ANIXART_COLORS = {
 } as const
 
 export const BOOKMARK_STATUS_STYLES = {
-  1: { label: 'Смотрю', color: '#4CAF50' },
-  2: { label: 'В планах', color: '#A855F7' },
-  3: { label: 'Просмотрено', color: '#6366F1' },
-  4: { label: 'Отложено', color: '#F59E0B' },
-  5: { label: 'Брошено', color: '#EF4444' }
+  1: { label: 'Смотрю', badgeLabel: 'смотрю', color: '#4CAF50', textColor: '#FFFFFF' },
+  2: { label: 'В планах', badgeLabel: 'в планах', color: '#A855F7', textColor: '#FFFFFF' },
+  3: { label: 'Просмотрено', badgeLabel: 'просмотрено', color: '#6366F1', textColor: '#FFFFFF' },
+  4: { label: 'Отложено', badgeLabel: 'отложено', color: '#F59E0B', textColor: '#111113' },
+  5: { label: 'Брошено', badgeLabel: 'брошено', color: '#EF4444', textColor: '#FFFFFF' }
 } as const
 
 export type BookmarkStatusId = keyof typeof BOOKMARK_STATUS_STYLES

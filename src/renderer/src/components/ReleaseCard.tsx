@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { Film, Star } from 'lucide-react'
+import { Bookmark, Film, Star } from 'lucide-react'
 import type { Release } from '@shared/types/release'
 import { SEASON_LABELS } from '../constants/catalog'
 import { BOOKMARK_STATUS_STYLES, type BookmarkStatusId } from '../styles/theme'
@@ -54,7 +54,9 @@ function formatSeasonYearChip(release: Release): string | null {
   return null
 }
 
-function getBookmarkStyle(status: number | null): { label: string; color: string } | null {
+function getBookmarkStyle(
+  status: number | null
+): { label: string; badgeLabel: string; color: string; textColor: string } | null {
   if (status == null || !(status in BOOKMARK_STATUS_STYLES)) {
     return null
   }
@@ -112,10 +114,12 @@ export function ReleaseCard({ release, onSelect }: ReleaseCardProps): React.JSX.
 
         {bookmark && (
           <span
-            className="absolute top-2 left-2 h-2.5 w-2.5 rounded-full ring-2 ring-[#0E0E10]"
-            style={{ backgroundColor: bookmark.color }}
+            className="absolute inset-x-1.5 bottom-1.5 truncate rounded-full px-2 py-0.5 text-center text-[10px] leading-tight font-semibold shadow-md"
+            style={{ backgroundColor: bookmark.color, color: bookmark.textColor }}
             title={bookmark.label}
-          />
+          >
+            {bookmark.badgeLabel}
+          </span>
         )}
       </div>
 
@@ -134,6 +138,12 @@ export function ReleaseCard({ release, onSelect }: ReleaseCardProps): React.JSX.
                 <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
               </span>
             </>
+          )}
+          {release.is_favorite && (
+            <Bookmark
+              className="ml-0.5 h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]"
+              aria-label="В избранном"
+            />
           )}
         </div>
 

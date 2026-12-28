@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Star } from 'lucide-react'
 import type { Release } from '@shared/types/release'
 import { BOOKMARK_STATUS_STYLES } from '../styles/theme'
@@ -5,9 +6,25 @@ import { formatGrade, formatRussianCompact, pluralize } from '../utils/format'
 
 interface ReleaseRatingsListsProps {
   release: Release
+  isAuthenticated: boolean
+  isVoting?: boolean
+  onRequireAuth: () => void
+  onSetVote: (vote: number) => void
+  onDeleteVote: () => void
 }
 
-export function ReleaseRatingsLists({ release }: ReleaseRatingsListsProps): React.JSX.Element {
+const VOTE_STARS = [1, 2, 3, 4, 5] as const
+
+export function ReleaseRatingsLists({
+  release,
+  isAuthenticated,
+  isVoting = false,
+  onRequireAuth,
+  onSetVote,
+  onDeleteVote
+}: ReleaseRatingsListsProps): React.JSX.Element {
+  const [hoveredStar, setHoveredStar] = useState<number | null>(null)
+
   const voteRows = [
     { score: 5, count: release.vote_5_count },
     { score: 4, count: release.vote_4_count },
@@ -55,45 +72,113 @@ export function ReleaseRatingsLists({ release }: ReleaseRatingsListsProps): Reac
   ]
 
   const totalInLists = listSegments.reduce((sum, item) => sum + item.count, 0)
+  const currentVote = release.your_vote ?? 0
+  const displayedStar = hoveredStar ?? currentVote
+
+  const handleStarClick = (score: number): void => {
+    if (!isAuthenticated) {
+      onRequireAuth()
+      return
+    }
+    if (isVoting) {
+      return
+    }
+    if (score === currentVote) {
+      onDeleteVote()
+      return
+    }
+    onSetVote(score)
+  }
 
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-      <section className="rounded-2xl border border-white/[0.08] bg-[#18181B] p-5">
-        <h2 className="text-base font-semibold text-white">Оценки</h2>
+      <section className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#18181B] p-5">
+        <div>
+          <h2 className="text-base font-semibold text-white">Оценки</h2>
 
-        <div className="mt-4 flex items-center gap-6">
-          <div className="flex shrink-0 flex-col items-center justify-center rounded-2xl bg-[#222226] px-5 py-4 text-center">
-            <div className="flex items-center gap-1.5 text-3xl font-bold text-white">
-              <span>
-                {release.grade != null && release.grade > 0 ? formatGrade(release.grade, 2) : '—'}
-              </span>
-              <Star className="h-5 w-5 fill-amber-400 text-amber-400" />
+          <div className="mt-4 flex items-center gap-6">
+            <div className="flex shrink-0 flex-col items-center justify-center rounded-2xl bg-[#222226] px-5 py-4 text-center">
+              <div className="flex items-center gap-1.5 text-3xl font-bold text-white">
+                <span>
+                  {release.grade != null && release.grade > 0 ? formatGrade(release.grade, 2) : '—'}
+                </span>
+                <Star className="h-5 w-5 fill-amber-400 text-amber-400" />
+              </div>
+              <div className="mt-1 text-xs text-zinc-400">
+                {totalVotes > 0
+                  ? `${formatRussianCompact(totalVotes)} ${pluralize(totalVotes, 'оценка', 'оценки', 'оценок').replace(/^\d+\s/, '')}`
+                  : 'Нет оценок'}
+              </div>
             </div>
-            <div className="mt-1 text-xs text-zinc-400">
-              {totalVotes > 0
-                ? `${formatRussianCompact(totalVotes)} ${pluralize(totalVotes, 'оценка', 'оценки', 'оценок').replace(/^\d+\s/, '')}`
-                : 'Нет оценок'}
+
+            <div className="flex-1 space-y-2">
+              {voteRows.map((row) => {
+                const percent = totalVotes > 0 ? (row.count / totalVotes) * 100 : 0
+                return (
+                  <div key={row.score} className="flex items-center gap-2.5 text-xs">
+                    <span className="w-3 text-right font-medium text-zinc-400">{row.score}</span>
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#222226]">
+                      <div
+                        className="h-full rounded-full bg-amber-400 transition-all"
+                        style={{ width: `${percent}%` }}
+                      />
+                    </div>
+                    <span className="w-12 text-right text-zinc-400">
+                      {formatRussianCompact(row.count)}
+                    </span>
+                  </div>
+                )
+              })}
             </div>
           </div>
+        </div>
 
-          <div className="flex-1 space-y-2">
-            {voteRows.map((row) => {
-              const percent = totalVotes > 0 ? (row.count / totalVotes) * 100 : 0
-              return (
-                <div key={row.score} className="flex items-center gap-2.5 text-xs">
-                  <span className="w-3 text-right font-medium text-zinc-400">{row.score}</span>
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#222226]">
-                    <div
-                      className="h-full rounded-full bg-amber-400 transition-all"
-                      style={{ width: `${percent}%` }}
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-4">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-zinc-400">Ваша оценка</span>
+            {currentVote > 0 && (
+              <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
+                {currentVote} / 5
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <div onMouseLeave={() => setHoveredStar(null)} className="flex items-center gap-1">
+              {VOTE_STARS.map((score) => {
+                const filled = score <= displayedStar
+                return (
+                  <button
+                    key={score}
+                    type="button"
+                    disabled={isVoting}
+                    onMouseEnter={() => setHoveredStar(score)}
+                    onClick={() => handleStarClick(score)}
+                    aria-label={`Оценить на ${score}`}
+                    className="cursor-pointer rounded-lg p-1 transition-transform hover:scale-110 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Star
+                      className={`h-5 w-5 transition-colors ${
+                        filled
+                          ? 'fill-amber-400 text-amber-400'
+                          : 'text-zinc-600 hover:text-zinc-400'
+                      }`}
                     />
-                  </div>
-                  <span className="w-12 text-right text-zinc-400">
-                    {formatRussianCompact(row.count)}
-                  </span>
-                </div>
-              )
-            })}
+                  </button>
+                )
+              })}
+            </div>
+
+            {isAuthenticated && currentVote > 0 && (
+              <button
+                type="button"
+                disabled={isVoting}
+                onClick={onDeleteVote}
+                className="cursor-pointer rounded-full border border-white/[0.08] bg-[#222226] px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition-colors hover:bg-[#2B2B31] hover:text-white disabled:opacity-50"
+              >
+                Удалить
+              </button>
+            )}
           </div>
         </div>
       </section>

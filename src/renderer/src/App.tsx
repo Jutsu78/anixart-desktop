@@ -1,10 +1,14 @@
 import { useState } from 'react'
 import type { Release, ReleaseFilterRequest } from '@shared/types/release'
+import { AuthModal } from './components/AuthModal'
 import { FilterDrawer } from './components/FilterDrawer'
 import { Sidebar, type NavSection } from './components/Sidebar'
 import { countActiveFilterFields, type HomeTabId } from './constants/catalog'
+import { useAuthSession, useSignOut } from './hooks/useAuth'
+import { BookmarksPage } from './pages/BookmarksPage'
 import { HomePage } from './pages/HomePage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
+import { ProfileStubPage } from './pages/ProfileStubPage'
 import { ReleasePage } from './pages/ReleasePage'
 import { SearchPage } from './pages/SearchPage'
 
@@ -13,8 +17,14 @@ function App(): React.JSX.Element {
   const [activeHomeTab, setActiveHomeTab] = useState<HomeTabId>('anime')
   const [customFilter, setCustomFilter] = useState<ReleaseFilterRequest | null>(null)
   const [isFilterOpen, setIsFilterOpen] = useState(false)
+  const [isAuthOpen, setIsAuthOpen] = useState(false)
   const [releaseHistory, setReleaseHistory] = useState<number[]>([])
   const [searchQuery, setSearchQuery] = useState('')
+
+  const sessionQuery = useAuthSession()
+  const signOut = useSignOut()
+  const session = sessionQuery.data
+  const isAuthenticated = Boolean(session?.isAuthenticated)
 
   const currentReleaseId =
     releaseHistory.length > 0 ? releaseHistory[releaseHistory.length - 1] : null
@@ -65,15 +75,33 @@ function App(): React.JSX.Element {
     setIsFilterOpen(false)
   }
 
+  const handleSignOut = (): void => {
+    signOut.mutate(undefined, {
+      onSuccess: () => {
+        if (activeSection === 'profile') {
+          setActiveSection('home')
+        }
+      }
+    })
+  }
+
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[#0E0E10] text-zinc-100">
-      <Sidebar activeSection={activeSection} onSelectSection={handleSelectSection} />
+      <Sidebar
+        activeSection={activeSection}
+        session={session}
+        onSelectSection={handleSelectSection}
+        onOpenAuth={() => setIsAuthOpen(true)}
+        onSignOut={handleSignOut}
+      />
 
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#0E0E10]">
         {currentReleaseId !== null ? (
           <ReleasePage
             key={currentReleaseId}
             releaseId={currentReleaseId}
+            isAuthenticated={isAuthenticated}
+            onOpenAuth={() => setIsAuthOpen(true)}
             onBack={handleBackFromRelease}
             onOpenRelease={handleOpenReleaseById}
             onSelectGenre={handleSelectGenre}
@@ -94,16 +122,22 @@ function App(): React.JSX.Element {
             onOpenFilter={() => setIsFilterOpen(true)}
             onSelectRelease={handleSelectRelease}
           />
-        ) : activeSection === 'discover' ? (
-          <PlaceholderPage
-            title="Обзор"
-            description="Подборки, рекомендации и расписание онгоингов появятся в следующих обновлениях."
+        ) : activeSection === 'bookmarks' ? (
+          <BookmarksPage
+            isAuthenticated={isAuthenticated}
+            onOpenAuth={() => setIsAuthOpen(true)}
+            onSelectRelease={handleSelectRelease}
+          />
+        ) : activeSection === 'profile' ? (
+          <ProfileStubPage
+            session={session}
+            onSignOut={handleSignOut}
+            onOpenAuth={() => setIsAuthOpen(true)}
           />
         ) : (
           <PlaceholderPage
-            title="Закладки"
-            description="Списки закладок и синхронизация прогресса просмотра появятся после подключения авторизации."
-            showBookmarkStatuses
+            title="Обзор"
+            description="Подборки, рекомендации и расписание онгоингов появятся в следующих обновлениях."
           />
         )}
       </main>
@@ -115,6 +149,8 @@ function App(): React.JSX.Element {
         onApply={handleApplyFilter}
         onReset={handleResetFilter}
       />
+
+      <AuthModal open={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
     </div>
   )
 }

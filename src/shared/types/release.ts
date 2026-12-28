@@ -152,6 +152,12 @@ export interface Release {
   last_update_date: number
   aired_on_date: number
   last_view_timestamp: number
+  last_view_episode?: {
+    position?: number
+    name?: string | null
+  } | null
+  last_view_episode_name?: string | null
+  last_view_episode_type_name?: string | null
   favorites_count: number
   watching_count: number
   plan_count: number

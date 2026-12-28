@@ -15,6 +15,7 @@ import {
   X
 } from 'lucide-react'
 import type { Episode, EpisodeSource, EpisodeType } from '@shared/types/episode'
+import { useSetEpisodeWatched } from '../hooks/useBookmarks'
 import { useReleasePlaybackState, useToggleEpisodeWatched } from '../hooks/usePlayback'
 import { useEpisodes, useEpisodeSources, useEpisodeTypes } from '../hooks/useRelease'
 import { formatPlayerTime, formatViewsShort, pluralize } from '../utils/format'
@@ -31,6 +32,7 @@ interface WatchModalProps {
   open: boolean
   releaseId: number
   releaseTitle: string
+  isAuthenticated: boolean
   initialSelection?: WatchInitialSelection | null
   onClose: () => void
 }
@@ -114,6 +116,7 @@ function VoiceoverRow({ item, isLastUsed, onSelect }: VoiceoverRowProps): React.
 interface WatchModalContentProps {
   releaseId: number
   releaseTitle: string
+  isAuthenticated: boolean
   initialSelection?: WatchInitialSelection | null
   onClose: () => void
 }
@@ -121,6 +124,7 @@ interface WatchModalContentProps {
 function WatchModalContent({
   releaseId,
   releaseTitle,
+  isAuthenticated,
   initialSelection,
   onClose
 }: WatchModalContentProps): React.JSX.Element {
@@ -137,6 +141,7 @@ function WatchModalContent({
 
   const playbackStateQuery = useReleasePlaybackState(releaseId)
   const toggleWatched = useToggleEpisodeWatched()
+  const setServerWatched = useSetEpisodeWatched()
   const typesQuery = useEpisodeTypes(releaseId, true)
   const allTypes = typesQuery.data ?? EMPTY_TYPES
 
@@ -258,6 +263,7 @@ function WatchModalContent({
       <VideoPlayerModal
         releaseId={releaseId}
         releaseTitle={releaseTitle}
+        isAuthenticated={isAuthenticated}
         voiceover={selectedType}
         source={activeSource}
         episodes={allEpisodes}
@@ -519,11 +525,21 @@ function WatchModalContent({
                           type="button"
                           onClick={(event) => {
                             event.stopPropagation()
+                            const nextWatched = !isWatched
                             toggleWatched.mutate({
                               releaseId,
                               position: episode.position,
-                              isWatched: !isWatched
+                              isWatched: nextWatched
                             })
+                            if (isAuthenticated && activeSource) {
+                              setServerWatched.mutate({
+                                releaseId,
+                                sourceId: activeSource.id,
+                                position: episode.position,
+                                isWatched: nextWatched,
+                                addToHistory: nextWatched
+                              })
+                            }
                           }}
                           title={isWatched ? 'Снять отметку просмотра' : 'Отметить просмотренной'}
                           className={`shrink-0 cursor-pointer rounded-full p-1.5 transition-colors hover:bg-white/10 ${
@@ -553,6 +569,7 @@ export function WatchModal({
   open,
   releaseId,
   releaseTitle,
+  isAuthenticated,
   initialSelection,
   onClose
 }: WatchModalProps): React.JSX.Element | null {
@@ -564,6 +581,7 @@ export function WatchModal({
     <WatchModalContent
       releaseId={releaseId}
       releaseTitle={releaseTitle}
+      isAuthenticated={isAuthenticated}
       initialSelection={initialSelection}
       onClose={onClose}
     />

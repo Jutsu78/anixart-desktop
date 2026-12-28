@@ -100,6 +100,37 @@ export function formatUnixDate(timestampSeconds: number): string {
   })
 }
 
+export function formatHistoryTime(timestampSeconds: number): string {
+  if (!timestampSeconds || timestampSeconds <= 0) {
+    return ''
+  }
+
+  const nowMs = Date.now()
+  const targetMs = timestampSeconds * 1000
+  const diffSec = Math.max(0, Math.floor((nowMs - targetMs) / 1000))
+
+  if (diffSec < 60) {
+    return 'только что'
+  }
+  if (diffSec < 3600) {
+    return `${Math.floor(diffSec / 60)} мин назад`
+  }
+  if (diffSec < 86400) {
+    return `${Math.floor(diffSec / 3600)} ч назад`
+  }
+
+  const date = new Date(targetMs)
+  const dayMonth = date.toLocaleDateString('ru-RU', {
+    day: 'numeric',
+    month: 'short'
+  })
+  const time = date.toLocaleTimeString('ru-RU', {
+    hour: '2-digit',
+    minute: '2-digit'
+  })
+  return `${dayMonth} в ${time}`
+}
+
 export function formatSeconds(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds))
   const minutes = Math.floor(safe / 60)
