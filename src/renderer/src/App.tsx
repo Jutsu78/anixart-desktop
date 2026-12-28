@@ -5,7 +5,7 @@ import { Sidebar, type NavSection } from './components/Sidebar'
 import { countActiveFilterFields, type HomeTabId } from './constants/catalog'
 import { HomePage } from './pages/HomePage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
-import { ReleaseStubPage } from './pages/ReleaseStubPage'
+import { ReleasePage } from './pages/ReleasePage'
 import { SearchPage } from './pages/SearchPage'
 
 function App(): React.JSX.Element {
@@ -13,25 +13,51 @@ function App(): React.JSX.Element {
   const [activeHomeTab, setActiveHomeTab] = useState<HomeTabId>('anime')
   const [customFilter, setCustomFilter] = useState<ReleaseFilterRequest | null>(null)
   const [isFilterOpen, setIsFilterOpen] = useState(false)
-  const [selectedRelease, setSelectedRelease] = useState<Release | null>(null)
+  const [releaseHistory, setReleaseHistory] = useState<number[]>([])
   const [searchQuery, setSearchQuery] = useState('')
+
+  const currentReleaseId =
+    releaseHistory.length > 0 ? releaseHistory[releaseHistory.length - 1] : null
+
+  const handleOpenReleaseById = (releaseId: number): void => {
+    setReleaseHistory((prev) => {
+      if (prev[prev.length - 1] === releaseId) {
+        return prev
+      }
+      return [...prev, releaseId]
+    })
+  }
+
+  const handleSelectRelease = (release: Release): void => {
+    handleOpenReleaseById(release.id)
+  }
+
+  const handleBackFromRelease = (): void => {
+    setReleaseHistory((prev) => prev.slice(0, -1))
+  }
 
   const handleSelectSection = (section: NavSection): void => {
     setActiveSection(section)
-    setSelectedRelease(null)
+    setReleaseHistory([])
   }
 
   const handleSelectHomeTab = (tab: HomeTabId): void => {
     setActiveHomeTab(tab)
     setCustomFilter(null)
-    setSelectedRelease(null)
+    setReleaseHistory([])
+  }
+
+  const handleSelectGenre = (genre: string): void => {
+    setReleaseHistory([])
+    setActiveSection('home')
+    setCustomFilter({ genres: [genre], sort: 0 })
   }
 
   const handleApplyFilter = (filter: ReleaseFilterRequest): void => {
     setCustomFilter(countActiveFilterFields(filter) > 0 ? filter : null)
     setIsFilterOpen(false)
     setActiveSection('home')
-    setSelectedRelease(null)
+    setReleaseHistory([])
   }
 
   const handleResetFilter = (): void => {
@@ -44,8 +70,14 @@ function App(): React.JSX.Element {
       <Sidebar activeSection={activeSection} onSelectSection={handleSelectSection} />
 
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#0E0E10]">
-        {selectedRelease ? (
-          <ReleaseStubPage release={selectedRelease} onBack={() => setSelectedRelease(null)} />
+        {currentReleaseId !== null ? (
+          <ReleasePage
+            key={currentReleaseId}
+            releaseId={currentReleaseId}
+            onBack={handleBackFromRelease}
+            onOpenRelease={handleOpenReleaseById}
+            onSelectGenre={handleSelectGenre}
+          />
         ) : activeSection === 'home' ? (
           <HomePage
             activeTab={activeHomeTab}
@@ -53,14 +85,14 @@ function App(): React.JSX.Element {
             onSelectTab={handleSelectHomeTab}
             onOpenFilter={() => setIsFilterOpen(true)}
             onResetFilter={() => setCustomFilter(null)}
-            onSelectRelease={setSelectedRelease}
+            onSelectRelease={handleSelectRelease}
           />
         ) : activeSection === 'search' ? (
           <SearchPage
             query={searchQuery}
             onQueryChange={setSearchQuery}
             onOpenFilter={() => setIsFilterOpen(true)}
-            onSelectRelease={setSelectedRelease}
+            onSelectRelease={handleSelectRelease}
           />
         ) : activeSection === 'discover' ? (
           <PlaceholderPage

@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import { IPC_CHANNELS, type AnixartApi } from '@shared/ipc'
-import type { ReleaseFilterRequest } from '@shared/types/release'
+import type { ReleaseCommentSort, ReleaseFilterRequest } from '@shared/types/release'
 
 const anixart: AnixartApi = {
   filterReleases: (page: number, filter?: ReleaseFilterRequest) =>
@@ -9,6 +9,12 @@ const anixart: AnixartApi = {
   searchReleases: (page: number, query: string, searchBy?: number) =>
     ipcRenderer.invoke(IPC_CHANNELS.CATALOG_SEARCH, page, query, searchBy),
   getRelease: (id: number) => ipcRenderer.invoke(IPC_CHANNELS.RELEASE_GET, id),
+  getRelatedReleases: (relatedId: number, page: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RELEASE_RELATED, relatedId, page),
+  getReleaseComments: (releaseId: number, page: number, sort?: ReleaseCommentSort) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RELEASE_COMMENTS, releaseId, page, sort),
+  getReleaseVideos: (releaseId: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RELEASE_VIDEOS, releaseId),
   getEpisodeTypes: (releaseId: number) => ipcRenderer.invoke(IPC_CHANNELS.EPISODE_TYPES, releaseId),
   getEpisodeSources: (releaseId: number, typeId: number) =>
     ipcRenderer.invoke(IPC_CHANNELS.EPISODE_SOURCES, releaseId, typeId),

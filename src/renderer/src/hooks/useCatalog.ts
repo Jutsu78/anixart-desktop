@@ -13,7 +13,7 @@ type ReleasesInfiniteResult = UseInfiniteQueryResult<
   Error
 >
 
-function unwrapIpcResult<T>(result: IpcResult<T>): T {
+export function unwrapIpcResult<T>(result: IpcResult<T>): T {
   if (result.ok) {
     return result.data
   }

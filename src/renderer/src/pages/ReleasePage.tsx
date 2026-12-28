@@ -1,0 +1,788 @@
+import { useCallback, useMemo, useRef, useState } from 'react'
+import {
+  AlertCircle,
+  ArrowLeft,
+  Bookmark,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  Film,
+  FolderPlus,
+  Heart,
+  Info,
+  MessageSquare,
+  Play,
+  RefreshCw,
+  Star
+} from 'lucide-react'
+import type { Release, ReleaseVideo } from '@shared/types/release'
+import { ReleaseComments } from '../components/ReleaseComments'
+import { ReleaseFranchise } from '../components/ReleaseFranchise'
+import { ReleaseRatingsLists } from '../components/ReleaseRatingsLists'
+import { ScreenshotLightbox } from '../components/ScreenshotLightbox'
+import { WatchModal } from '../components/WatchModal'
+import { SEASON_LABELS } from '../constants/catalog'
+import { useReleaseDetails, useReleaseVideos } from '../hooks/useRelease'
+import { BOOKMARK_STATUS_STYLES } from '../styles/theme'
+import {
+  formatAgeRating,
+  formatApiText,
+  formatBroadcastSchedule,
+  formatGrade,
+  formatRussianCompact,
+  formatUnixDate,
+  normalizeImageUrl,
+  pluralize
+} from '../utils/format'
+
+interface ReleasePageProps {
+  releaseId: number
+  onBack: () => void
+  onOpenRelease: (releaseId: number) => void
+  onSelectGenre: (genre: string) => void
+}
+
+const LIST_STATUS_MENU = [
+  { id: 0, label: 'Не смотрю', color: '#71717A' },
+  { id: 1, label: BOOKMARK_STATUS_STYLES[1].label, color: BOOKMARK_STATUS_STYLES[1].color },
+  { id: 2, label: BOOKMARK_STATUS_STYLES[2].label, color: BOOKMARK_STATUS_STYLES[2].color },
+  { id: 3, label: BOOKMARK_STATUS_STYLES[3].label, color: BOOKMARK_STATUS_STYLES[3].color },
+  { id: 4, label: BOOKMARK_STATUS_STYLES[4].label, color: BOOKMARK_STATUS_STYLES[4].color },
+  { id: 5, label: BOOKMARK_STATUS_STYLES[5].label, color: BOOKMARK_STATUS_STYLES[5].color }
+] as const
+
+function buildDetailsRows(release: Release): { label: string; value: string }[] {
+  const rows: { label: string; value: string }[] = []
+
+  if (release.country?.trim()) {
+    rows.push({ label: 'Страна', value: release.country.trim() })
+  }
+
+  const seasonLabel = release.season ? SEASON_LABELS[release.season] : undefined
+  const seasonText = [seasonLabel, release.year ? `${release.year} г.` : null]
+    .filter(Boolean)
+    .join(' ')
+  if (seasonText) {
+    rows.push({ label: 'Сезон', value: seasonText })
+  }
+
+  const epParts: string[] = []
+  if (release.episodes_released != null && release.episodes_total != null) {
+    epParts.push(`${release.episodes_released} из ${release.episodes_total}`)
+  } else if (release.episodes_total != null) {
+    epParts.push(String(release.episodes_total))
+  } else if (release.episodes_released != null && release.episodes_released > 0) {
+    epParts.push(String(release.episodes_released))
+  }
+  if (release.duration > 0) {
+    epParts.push(`по ${release.duration} мин`)
+  }
+  if (epParts.length > 0) {
+    rows.push({ label: 'Эпизоды', value: epParts.join(' • ') })
+  }
+
+  const releaseDateText =
+    release.release_date?.trim() ||
+    (release.aired_on_date > 0 ? formatUnixDate(release.aired_on_date) : '')
+  const broadcastSchedule = formatBroadcastSchedule(release.broadcast)
+  const airInfo = [releaseDateText, broadcastSchedule].filter(Boolean).join(' • ')
+  if (airInfo) {
+    rows.push({ label: 'Выход', value: airInfo })
+  }
+
+  if (release.studio?.trim()) {
+    rows.push({ label: 'Студия', value: release.studio.trim() })
+  }
+  if (release.director?.trim()) {
+    rows.push({ label: 'Режиссёр', value: release.director.trim() })
+  }
+  if (release.author?.trim()) {
+    rows.push({ label: 'Автор оригинала', value: release.author.trim() })
+  }
+  if (release.source?.trim()) {
+    rows.push({ label: 'Первоисточник', value: release.source.trim() })
+  }
+
+  return rows
+}
+
+function formatEpisodesMetric(release: Release): { top: string; bottom: string } {
+  let top = '? эп.'
+  if (release.status?.id === 3) {
+    top = release.episodes_total ? `${release.episodes_total} эп.` : 'Анонс'
+  } else if (
+    release.episodes_released != null &&
+    release.episodes_total != null &&
+    release.episodes_released < release.episodes_total
+  ) {
+    top = `${release.episodes_released} / ${release.episodes_total} эп.`
+  } else if (release.episodes_total != null && release.episodes_total > 0) {
+    top = `${release.episodes_total} эп.`
+  } else if (release.episodes_released != null && release.episodes_released > 0) {
+    top = `${release.episodes_released} эп.`
+  }
+
+  const bottom = release.duration > 0 ? `по ${release.duration} мин` : 'длительность не указана'
+  return { top, bottom }
+}
+
+interface ReleaseVideoCardProps {
+  video: ReleaseVideo
+  fallbackTitle: string
+}
+
+function ReleaseVideoCard({ video, fallbackTitle }: ReleaseVideoCardProps): React.JSX.Element {
+  const [thumbError, setThumbError] = useState(false)
+  const thumbUrl = normalizeImageUrl(video.image)
+  const showImage = Boolean(thumbUrl) && !thumbError
+
+  return (
+    <a
+      href={video.url}
+      target="_blank"
+      rel="noreferrer"
+      className="group flex w-60 shrink-0 flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#222226] transition-colors hover:border-white/[0.18]"
+    >
+      <div className="relative aspect-video w-full overflow-hidden bg-[#141417]">
+        {showImage && thumbUrl && (
+          <img
+            src={thumbUrl}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onError={() => setThumbError(true)}
+            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+          />
+        )}
+        <div
+          className={`absolute inset-0 flex items-center justify-center transition-opacity ${
+            showImage ? 'bg-black/30 opacity-85 group-hover:opacity-100' : 'bg-[#141417]'
+          }`}
+        >
+          <span className="flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.1] bg-black/70 text-white backdrop-blur-sm transition-transform duration-200 group-hover:scale-105">
+            <Play className="h-4 w-4 fill-current" />
+          </span>
+        </div>
+      </div>
+      <div className="flex flex-1 flex-col justify-between gap-1.5 p-3">
+        <span className="line-clamp-2 text-xs font-medium text-zinc-100">
+          {video.title?.trim() || fallbackTitle}
+        </span>
+        <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
+          {video.hosting?.name || 'Видео'}
+          <ExternalLink className="h-3 w-3" />
+        </span>
+      </div>
+    </a>
+  )
+}
+
+export function ReleasePage({
+  releaseId,
+  onBack,
+  onOpenRelease,
+  onSelectGenre
+}: ReleasePageProps): React.JSX.Element {
+  const [posterLoaded, setPosterLoaded] = useState(false)
+  const [posterError, setPosterError] = useState(false)
+  const [descExpanded, setDescExpanded] = useState(false)
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
+  const [statusMenuOpen, setStatusMenuOpen] = useState(false)
+  const [guestHint, setGuestHint] = useState<string | null>(null)
+  const [activeVideoCategoryId, setActiveVideoCategoryId] = useState<number | null>(null)
+  const [watchOpen, setWatchOpen] = useState(false)
+
+  const commentsRef = useRef<HTMLDivElement | null>(null)
+
+  const releaseQuery = useReleaseDetails(releaseId)
+  const videosQuery = useReleaseVideos(releaseId)
+
+  const handlePosterRef = useCallback((node: HTMLImageElement | null) => {
+    if (node && node.complete && node.naturalWidth > 0) {
+      setPosterLoaded(true)
+    }
+  }, [])
+
+  const release = releaseQuery.data
+  const videoBlocks = useMemo(() => {
+    const blocks = videosQuery.data?.blocks ?? []
+    return blocks.filter((block) => block.videos.length > 0)
+  }, [videosQuery.data?.blocks])
+
+  const selectedVideoBlock = useMemo(() => {
+    if (videoBlocks.length === 0) {
+      return null
+    }
+    if (activeVideoCategoryId != null) {
+      const found = videoBlocks.find((block) => block.category.id === activeVideoCategoryId)
+      if (found) {
+        return found
+      }
+    }
+    return videoBlocks[0]
+  }, [videoBlocks, activeVideoCategoryId])
+
+  const genres = useMemo(() => {
+    if (!release?.genres) {
+      return []
+    }
+    return release.genres
+      .split(',')
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0)
+  }, [release])
+
+  const screenshots = useMemo(() => {
+    if (!release) {
+      return []
+    }
+    return release.screenshot_images.filter((url) => url.trim().length > 0)
+  }, [release])
+
+  const detailsRows = useMemo(() => (release ? buildDetailsRows(release) : []), [release])
+
+  const triggerGuestHint = (message: string): void => {
+    setGuestHint(message)
+  }
+
+  if (releaseQuery.isPending) {
+    return (
+      <div className="flex h-full flex-col overflow-hidden">
+        <header className="flex shrink-0 items-center gap-3 border-b border-white/[0.08] bg-[#0E0E10] px-6 py-3.5">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/[0.08] bg-[#18181B] px-4 py-2 text-xs font-medium text-zinc-200 hover:bg-[#222226]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Назад
+          </button>
+        </header>
+        <div className="flex-1 overflow-y-auto px-6 py-8">
+          <div className="mx-auto max-w-6xl space-y-6">
+            <div className="flex flex-col gap-6 md:flex-row">
+              <div className="aspect-[2/3] w-48 shrink-0 animate-pulse rounded-2xl bg-[#18181B]" />
+              <div className="flex-1 space-y-4">
+                <div className="h-8 w-2/3 animate-pulse rounded-lg bg-[#18181B]" />
+                <div className="h-4 w-1/3 animate-pulse rounded bg-[#18181B]" />
+                <div className="h-20 w-full animate-pulse rounded-2xl bg-[#18181B]" />
+                <div className="h-12 w-full animate-pulse rounded-full bg-[#18181B]" />
+              </div>
+            </div>
+            <div className="h-40 animate-pulse rounded-2xl bg-[#18181B]" />
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (releaseQuery.isError || !release) {
+    return (
+      <div className="flex h-full flex-col overflow-hidden">
+        <header className="flex shrink-0 items-center gap-3 border-b border-white/[0.08] bg-[#0E0E10] px-6 py-3.5">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/[0.08] bg-[#18181B] px-4 py-2 text-xs font-medium text-zinc-200 hover:bg-[#222226]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Назад
+          </button>
+        </header>
+        <div className="flex flex-1 items-center justify-center p-6">
+          <div className="flex max-w-md flex-col items-center rounded-2xl border border-white/[0.08] bg-[#18181B] px-6 py-8 text-center">
+            <AlertCircle className="h-8 w-8 text-red-400" />
+            <h2 className="mt-3 text-base font-semibold text-white">Не удалось загрузить релиз</h2>
+            <p className="mt-1.5 text-sm text-zinc-400">
+              {releaseQuery.error?.message || 'Проверьте подключение к сети и попробуйте снова.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                void releaseQuery.refetch()
+              }}
+              className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#EAEAEA] px-5 py-2 text-sm font-medium text-[#111113] hover:bg-white"
+            >
+              <RefreshCw className="h-4 w-4" />
+              Повторить
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  const title = release.title_ru?.trim() || release.title_original?.trim() || 'Без названия'
+  const ageRating = formatAgeRating(release.age_rating)
+  const episodesMetric = formatEpisodesMetric(release)
+  const seasonLabel = release.season ? SEASON_LABELS[release.season] : undefined
+  const seasonTop = [seasonLabel, release.year].filter(Boolean).join(' ') || 'Год не указан'
+  const typeStatusBottom =
+    [release.category?.name?.toLowerCase(), release.status?.name?.toLowerCase()]
+      .filter(Boolean)
+      .join(' • ') || 'релиз'
+  const description = formatApiText(release.description)
+  const note = formatApiText(release.note)
+  const isLongDescription = description.length > 320
+  const currentListStatus =
+    LIST_STATUS_MENU.find((item) => item.id === (release.profile_list_status ?? 0)) ??
+    LIST_STATUS_MENU[0]
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden bg-[#0E0E10]">
+      <div className="flex-1 overflow-y-auto">
+        <div className="relative overflow-hidden border-b border-white/[0.08]">
+          {release.image && (
+            <img
+              src={release.image}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-25 blur-2xl"
+            />
+          )}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0E0E10]/70 via-[#0E0E10]/85 to-[#0E0E10]" />
+
+          <div className="relative mx-auto max-w-6xl px-6 pt-4 pb-8">
+            <div className="mb-6 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={onBack}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/[0.12] bg-[#18181B]/80 px-4 py-2 text-xs font-medium text-zinc-100 backdrop-blur-md transition-colors hover:bg-[#222226]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Назад
+              </button>
+              <span className="text-xs font-medium text-zinc-400">ID #{release.id}</span>
+            </div>
+
+            <div className="flex flex-col gap-6 md:flex-row md:items-start">
+              <div className="relative aspect-[2/3] w-44 shrink-0 self-center overflow-hidden rounded-2xl border border-white/[0.12] bg-[#222226] shadow-2xl md:w-52 md:self-auto">
+                {!posterLoaded && !posterError && release.image && (
+                  <div className="absolute inset-0 animate-pulse bg-[#28282E]" />
+                )}
+                {release.image && !posterError ? (
+                  <img
+                    key={release.image}
+                    ref={handlePosterRef}
+                    src={release.image}
+                    alt={title}
+                    decoding="async"
+                    referrerPolicy="no-referrer"
+                    onLoad={() => setPosterLoaded(true)}
+                    onError={() => setPosterError(true)}
+                    className={`h-full w-full object-cover transition-opacity duration-200 ${
+                      posterLoaded ? 'opacity-100' : 'opacity-0'
+                    }`}
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-zinc-600">
+                    <Film className="h-10 w-10" />
+                  </div>
+                )}
+              </div>
+
+              <div className="min-w-0 flex-1 space-y-5">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h1 className="text-2xl leading-tight font-bold text-white md:text-3xl">
+                      {title}
+                    </h1>
+                    {ageRating && (
+                      <span className="inline-flex items-center rounded-lg border border-white/[0.14] bg-[#222226]/90 px-2 py-0.5 text-xs font-semibold text-zinc-200">
+                        {ageRating}
+                      </span>
+                    )}
+                  </div>
+                  {release.title_original && release.title_original !== title && (
+                    <p className="mt-1.5 text-sm text-zinc-400">{release.title_original}</p>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 divide-y divide-white/[0.08] rounded-2xl border border-white/[0.08] bg-[#18181B]/85 backdrop-blur-md sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                  <div className="px-4 py-3 text-center">
+                    <div className="inline-flex items-center justify-center gap-1 text-base font-bold text-white">
+                      <span>
+                        {release.grade != null && release.grade > 0
+                          ? formatGrade(release.grade, 1)
+                          : '—'}
+                      </span>
+                      <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                    </div>
+                    <div className="mt-0.5 text-xs text-zinc-400">
+                      {release.vote_count > 0
+                        ? `${formatRussianCompact(release.vote_count)} оценок`
+                        : 'Нет оценок'}
+                    </div>
+                  </div>
+
+                  <div className="px-4 py-3 text-center">
+                    <div className="text-base font-bold text-white">{episodesMetric.top}</div>
+                    <div className="mt-0.5 text-xs text-zinc-400">{episodesMetric.bottom}</div>
+                  </div>
+
+                  <div className="px-4 py-3 text-center">
+                    <div className="text-base font-bold text-white">{seasonTop}</div>
+                    <div className="mt-0.5 text-xs text-zinc-400">{typeStatusBottom}</div>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <button
+                    type="button"
+                    disabled={release.is_play_disabled}
+                    onClick={() => setWatchOpen(true)}
+                    className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[#EAEAEA] px-6 py-3.5 text-sm font-semibold text-[#111113] shadow-lg transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Play className="h-4 w-4 fill-current" />
+                    <span>{release.is_play_disabled ? 'Просмотр недоступен' : 'Смотреть'}</span>
+                  </button>
+
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setStatusMenuOpen((prev) => !prev)}
+                        className="flex w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-white/[0.08] bg-[#18181B]/90 px-3 py-2.5 text-center transition-colors hover:bg-[#222226]"
+                      >
+                        <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-100">
+                          <span
+                            className="h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: currentListStatus.color }}
+                          />
+                          <Bookmark className="h-3.5 w-3.5 text-zinc-300" />
+                        </div>
+                        <span className="truncate text-xs text-zinc-300">
+                          {currentListStatus.label}
+                        </span>
+                      </button>
+
+                      {statusMenuOpen && (
+                        <div className="absolute top-full left-0 z-30 mt-2 w-56 rounded-2xl border border-white/[0.1] bg-[#18181B] p-2 shadow-2xl">
+                          {LIST_STATUS_MENU.map((status) => (
+                            <button
+                              key={status.id}
+                              type="button"
+                              onClick={() => {
+                                setStatusMenuOpen(false)
+                                triggerGuestHint(
+                                  `Статус «${status.label}»: синхронизация списков доступна после входа в аккаунт.`
+                                )
+                              }}
+                              className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-zinc-200 transition-colors hover:bg-[#222226]"
+                            >
+                              <span
+                                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                style={{ backgroundColor: status.color }}
+                              />
+                              <span>{status.label}</span>
+                            </button>
+                          ))}
+                          <div className="mt-1.5 border-t border-white/[0.06] px-3 pt-2 pb-1 text-[11px] text-zinc-500">
+                            В гостевом режиме изменения не сохраняются
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        triggerGuestHint('Добавление в «Избранное» доступно после входа в аккаунт.')
+                      }
+                      className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-white/[0.08] bg-[#18181B]/90 px-3 py-2.5 text-center transition-colors hover:bg-[#222226]"
+                    >
+                      <Heart className="h-4 w-4 text-zinc-300" />
+                      <span className="text-xs text-zinc-300">
+                        Избранное • {formatRussianCompact(release.favorites_count)}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        commentsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                      }}
+                      className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-white/[0.08] bg-[#18181B]/90 px-3 py-2.5 text-center transition-colors hover:bg-[#222226]"
+                    >
+                      <MessageSquare className="h-4 w-4 text-zinc-300" />
+                      <span className="text-xs text-zinc-300">
+                        Комментарии • {formatRussianCompact(release.comment_count)}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        triggerGuestHint('Добавление в коллекции доступно после входа в аккаунт.')
+                      }
+                      className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-white/[0.08] bg-[#18181B]/90 px-3 py-2.5 text-center transition-colors hover:bg-[#222226]"
+                    >
+                      <FolderPlus className="h-4 w-4 text-zinc-300" />
+                      <span className="text-xs text-zinc-300">
+                        В коллекцию • {formatRussianCompact(release.collection_count)}
+                      </span>
+                    </button>
+                  </div>
+
+                  {guestHint && (
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#18181B]/95 px-3.5 py-2 text-xs text-zinc-300">
+                      <span className="inline-flex items-center gap-2">
+                        <Info className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                        {guestHint}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setGuestHint(null)}
+                        className="cursor-pointer text-zinc-500 hover:text-zinc-200"
+                      >
+                        Скрыть
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="mx-auto max-w-6xl px-6 py-6">
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+            <div className="min-w-0 space-y-6">
+              {(description || genres.length > 0) && (
+                <section className="rounded-2xl border border-white/[0.08] bg-[#18181B] p-5">
+                  <h2 className="text-base font-semibold text-white">Описание</h2>
+
+                  {description ? (
+                    <div className="mt-2.5">
+                      <p
+                        className={`text-sm leading-relaxed whitespace-pre-line text-zinc-300 ${
+                          !descExpanded && isLongDescription ? 'line-clamp-4' : ''
+                        }`}
+                      >
+                        {description}
+                      </p>
+                      {isLongDescription && (
+                        <button
+                          type="button"
+                          onClick={() => setDescExpanded((prev) => !prev)}
+                          className="mt-2 inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-zinc-200 hover:text-white"
+                        >
+                          {descExpanded ? (
+                            <>
+                              <ChevronUp className="h-3.5 w-3.5" />
+                              Свернуть
+                            </>
+                          ) : (
+                            <>
+                              <ChevronDown className="h-3.5 w-3.5" />
+                              Развернуть
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-sm text-zinc-500">Описание отсутствует.</p>
+                  )}
+
+                  {genres.length > 0 && (
+                    <div className="mt-4 border-t border-white/[0.06] pt-4">
+                      <div className="mb-2.5 text-xs font-semibold tracking-wide text-zinc-400 uppercase">
+                        Жанры
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {genres.map((genre) => (
+                          <button
+                            key={genre}
+                            type="button"
+                            onClick={() => onSelectGenre(genre)}
+                            className="cursor-pointer rounded-full border border-white/[0.1] bg-[#222226] px-3 py-1 text-xs font-medium text-zinc-200 capitalize transition-colors hover:border-[#4A4259] hover:bg-[#4A4259] hover:text-white"
+                          >
+                            {genre}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {screenshots.length > 0 && (
+                <section className="rounded-2xl border border-white/[0.08] bg-[#18181B] p-5">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-base font-semibold text-white">Кадры</h2>
+                    <span className="text-xs text-zinc-400">
+                      {pluralize(screenshots.length, 'кадр', 'кадра', 'кадров')}
+                    </span>
+                  </div>
+
+                  <div className="mt-3.5 flex gap-3 overflow-x-auto pb-2">
+                    {screenshots.map((url, index) => (
+                      <button
+                        key={url}
+                        type="button"
+                        onClick={() => setLightboxIndex(index)}
+                        className="group relative aspect-video w-52 shrink-0 cursor-pointer overflow-hidden rounded-xl border border-white/[0.08] bg-[#222226]"
+                      >
+                        <img
+                          src={url}
+                          alt={`Кадр ${index + 1}`}
+                          loading="lazy"
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {videoBlocks.length > 0 && selectedVideoBlock && (
+                <section className="rounded-2xl border border-white/[0.08] bg-[#18181B] p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="text-base font-semibold text-white">Видео</h2>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {videoBlocks.map((block) => {
+                        const isActive = block.category.id === selectedVideoBlock.category.id
+                        return (
+                          <button
+                            key={block.category.id}
+                            type="button"
+                            onClick={() => setActiveVideoCategoryId(block.category.id)}
+                            className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                              isActive
+                                ? 'bg-[#4A4259] text-white'
+                                : 'border border-white/[0.08] bg-[#222226] text-zinc-300 hover:bg-[#2B2B31]'
+                            }`}
+                          >
+                            {block.category.name} ({block.videos.length})
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex gap-3 overflow-x-auto pb-2">
+                    {selectedVideoBlock.videos.slice(0, 12).map((video) => (
+                      <ReleaseVideoCard
+                        key={video.id}
+                        video={video}
+                        fallbackTitle={selectedVideoBlock.category.name}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              <ReleaseFranchise release={release} onOpenRelease={onOpenRelease} />
+
+              <ReleaseRatingsLists release={release} />
+
+              {release.recommended_releases.length > 0 && (
+                <section className="rounded-2xl border border-white/[0.08] bg-[#18181B] p-5">
+                  <h2 className="text-base font-semibold text-white">Рекомендуем также</h2>
+
+                  <div className="mt-4 flex gap-3.5 overflow-x-auto pb-2">
+                    {release.recommended_releases.map((rec) => {
+                      const recTitle =
+                        rec.title_ru?.trim() || rec.title_original?.trim() || 'Без названия'
+                      return (
+                        <button
+                          key={rec.id}
+                          type="button"
+                          onClick={() => onOpenRelease(rec.id)}
+                          className="group flex w-36 shrink-0 cursor-pointer flex-col text-left"
+                        >
+                          <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl border border-white/[0.08] bg-[#222226]">
+                            {rec.image ? (
+                              <img
+                                src={rec.image}
+                                alt={recTitle}
+                                loading="lazy"
+                                decoding="async"
+                                referrerPolicy="no-referrer"
+                                className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center text-zinc-600">
+                                <Film className="h-6 w-6" />
+                              </div>
+                            )}
+                            {rec.grade != null && rec.grade > 0 && (
+                              <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 rounded-full bg-black/75 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">
+                                {formatGrade(rec.grade, 1)}
+                                <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
+                              </span>
+                            )}
+                          </div>
+                          <span className="mt-2 line-clamp-2 text-xs font-medium text-zinc-200 group-hover:text-white">
+                            {recTitle}
+                          </span>
+                          {rec.category?.name && (
+                            <span className="mt-0.5 text-[11px] text-zinc-500">
+                              {rec.category.name}
+                            </span>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </section>
+              )}
+
+              <div ref={commentsRef}>
+                <ReleaseComments
+                  releaseId={release.id}
+                  totalCount={release.comment_count}
+                  initialComments={release.comments}
+                />
+              </div>
+            </div>
+
+            <aside className="space-y-4">
+              {detailsRows.length > 0 && (
+                <section className="rounded-2xl border border-white/[0.08] bg-[#18181B] p-5">
+                  <h2 className="text-base font-semibold text-white">Подробности</h2>
+                  <dl className="mt-3.5 divide-y divide-white/[0.06] text-xs">
+                    {detailsRows.map((row) => (
+                      <div key={row.label} className="flex justify-between gap-4 py-2.5">
+                        <dt className="shrink-0 text-zinc-400">{row.label}</dt>
+                        <dd className="text-right font-medium text-zinc-100">{row.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              )}
+
+              {note && (
+                <section className="rounded-2xl border border-white/[0.08] bg-[#18181B] p-5">
+                  <h2 className="text-sm font-semibold text-white">Примечание</h2>
+                  <p className="mt-2 text-xs leading-relaxed whitespace-pre-line text-zinc-400">
+                    {note}
+                  </p>
+                </section>
+              )}
+            </aside>
+          </div>
+        </div>
+      </div>
+
+      <ScreenshotLightbox
+        images={screenshots}
+        activeIndex={lightboxIndex}
+        onClose={() => setLightboxIndex(null)}
+        onChangeIndex={setLightboxIndex}
+      />
+
+      <WatchModal
+        open={watchOpen}
+        releaseId={release.id}
+        releaseTitle={title}
+        onClose={() => setWatchOpen(false)}
+      />
+    </div>
+  )
+}

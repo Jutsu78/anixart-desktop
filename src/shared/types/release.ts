@@ -1,4 +1,5 @@
 import type { AnixartResponse } from './api'
+import type { ProfileShort } from './profile'
 
 export interface ReleaseCategory {
   id: number
@@ -27,6 +28,79 @@ export interface ReleaseEpisodeLastUpdate {
   last_episode_source_update_name: string | null
   last_episode_type_update_id: number
   lastEpisodeTypeUpdateName: string | null
+}
+
+export interface ReleaseVideoBanner {
+  name: string
+  image: string
+  value: string
+  action_id: number
+  is_new: boolean
+}
+
+export interface ReleaseComment {
+  id: number
+  profile: ProfileShort
+  message: string
+  timestamp: number
+  type: number
+  vote: number
+  parent_comment_id: number | null
+  vote_count: number
+  likes_count: number
+  is_spoiler: boolean
+  is_edited: boolean
+  is_deleted: boolean
+  is_reply: boolean
+  reply_count: number
+  can_like: boolean
+  posted_at_episode?: number | null
+}
+
+export type ReleaseCommentSort = 1 | 2 | 3
+
+export interface ReleaseVideoCategory {
+  id: number
+  name: string
+}
+
+export interface ReleaseVideoHosting {
+  id: number
+  name: string
+  icon: string | null
+}
+
+export interface ReleaseVideo {
+  id: number
+  title: string | null
+  image: string | null
+  url: string
+  player_url: string | null
+  timestamp: number
+  category: ReleaseVideoCategory | null
+  hosting: ReleaseVideoHosting | null
+  is_favorite?: boolean
+  favorites_count?: number
+}
+
+export interface ReleaseVideoBlock {
+  category: ReleaseVideoCategory
+  videos: ReleaseVideo[]
+}
+
+export interface ReleaseStreamingPlatform {
+  id: number
+  name: string
+  icon: string | null
+  url: string
+  position: number
+}
+
+export interface ReleaseVideosResponse extends AnixartResponse {
+  blocks: ReleaseVideoBlock[]
+  last_videos: ReleaseVideo[]
+  streaming_platforms: ReleaseStreamingPlatform[]
+  can_appeal?: boolean
 }
 
 export interface Release {
@@ -90,6 +164,8 @@ export interface Release {
   related_count: number
   screenshots: string[]
   screenshot_images: string[]
+  comments?: ReleaseComment[]
+  video_banners?: ReleaseVideoBanner[]
   related_releases: Release[]
   recommended_releases: Release[]
   episode_last_update: ReleaseEpisodeLastUpdate | null

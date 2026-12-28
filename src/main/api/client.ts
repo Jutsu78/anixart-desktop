@@ -10,9 +10,12 @@ import type {
 } from '@shared/types/episode'
 import type {
   Release,
+  ReleaseComment,
+  ReleaseCommentSort,
   ReleaseDetailsResponse,
   ReleaseFilterRequest,
-  ReleaseSearchRequest
+  ReleaseSearchRequest,
+  ReleaseVideosResponse
 } from '@shared/types/release'
 import {
   ANIXART_ENDPOINTS,
@@ -222,6 +225,35 @@ export class AnixartClient {
 
   getRelease(id: number): Promise<ReleaseDetailsResponse> {
     return this.request<ReleaseDetailsResponse>(ANIXART_ENDPOINTS.release(id), {
+      method: 'GET'
+    })
+  }
+
+  getRelatedReleases(relatedId: number, page: number): Promise<AnixartPageableResponse<Release>> {
+    return this.request<AnixartPageableResponse<Release>>(
+      ANIXART_ENDPOINTS.relatedReleases(relatedId, page),
+      {
+        method: 'GET'
+      }
+    )
+  }
+
+  getReleaseComments(
+    releaseId: number,
+    page: number,
+    sort: ReleaseCommentSort = 3
+  ): Promise<AnixartPageableResponse<ReleaseComment>> {
+    return this.request<AnixartPageableResponse<ReleaseComment>>(
+      ANIXART_ENDPOINTS.releaseComments(releaseId, page),
+      {
+        method: 'GET',
+        query: { sort }
+      }
+    )
+  }
+
+  getReleaseVideos(releaseId: number): Promise<ReleaseVideosResponse> {
+    return this.request<ReleaseVideosResponse>(ANIXART_ENDPOINTS.releaseVideos(releaseId), {
       method: 'GET'
     })
   }

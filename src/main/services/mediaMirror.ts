@@ -6,29 +6,40 @@ const MIRROR_HOST_MAP: Record<string, string> = {
   's3.anixmirai.com': 'mirror-s3.anixmirai.com'
 }
 
-const ORIGIN_MEDIA_URLS = [
+const HTTPS_UPGRADE_HOSTS = new Set(['img.youtube.com', 'i.ytimg.com'])
+
+const REWRITE_MEDIA_URLS = [
+  'https://s.anixmirai.com/*',
+  'http://s.anixmirai.com/*',
+  'https://s3.anixmirai.com/*',
+  'http://s3.anixmirai.com/*',
+  'http://img.youtube.com/*',
+  'http://i.ytimg.com/*'
+]
+
+const ANIXART_MEDIA_URLS = [
+  'https://mirror-s.anixmirai.com/*',
+  'https://mirror-s3.anixmirai.com/*',
   'https://s.anixmirai.com/*',
   'http://s.anixmirai.com/*',
   'https://s3.anixmirai.com/*',
   'http://s3.anixmirai.com/*'
 ]
 
-const MIRROR_MEDIA_URLS = [
-  'https://mirror-s.anixmirai.com/*',
-  'https://mirror-s3.anixmirai.com/*',
-  ...ORIGIN_MEDIA_URLS
-]
-
 export function rewriteToMirrorUrl(rawUrl: string): string | null {
   try {
     const parsed = new URL(rawUrl)
     const mirrorHost = MIRROR_HOST_MAP[parsed.hostname]
-    if (!mirrorHost) {
-      return null
+    if (mirrorHost) {
+      parsed.protocol = 'https:'
+      parsed.hostname = mirrorHost
+      return parsed.toString()
     }
-    parsed.protocol = 'https:'
-    parsed.hostname = mirrorHost
-    return parsed.toString()
+    if (parsed.protocol === 'http:' && HTTPS_UPGRADE_HOSTS.has(parsed.hostname)) {
+      parsed.protocol = 'https:'
+      return parsed.toString()
+    }
+    return null
   } catch {
     return null
   }
@@ -37,7 +48,7 @@ export function rewriteToMirrorUrl(rawUrl: string): string | null {
 export function setupMediaMirror(): void {
   const defaultSession = session.defaultSession
 
-  defaultSession.webRequest.onBeforeRequest({ urls: ORIGIN_MEDIA_URLS }, (details, callback) => {
+  defaultSession.webRequest.onBeforeRequest({ urls: REWRITE_MEDIA_URLS }, (details, callback) => {
     const redirectURL = rewriteToMirrorUrl(details.url)
     if (redirectURL) {
       callback({ redirectURL })
@@ -47,7 +58,7 @@ export function setupMediaMirror(): void {
   })
 
   defaultSession.webRequest.onBeforeSendHeaders(
-    { urls: MIRROR_MEDIA_URLS },
+    { urls: ANIXART_MEDIA_URLS },
     (details, callback) => {
       const requestHeaders = { ...details.requestHeaders }
       delete requestHeaders.Referer

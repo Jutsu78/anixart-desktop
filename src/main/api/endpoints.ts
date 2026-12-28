@@ -8,6 +8,10 @@ export const ANIXART_ENDPOINTS = {
   filterReleases: (page: number): string => `/filter/${page}`,
   searchReleases: (page: number): string => `/search/releases/${page}`,
   release: (id: number): string => `/release/${id}`,
+  relatedReleases: (relatedId: number, page: number): string => `/related/${relatedId}/${page}`,
+  releaseComments: (releaseId: number, page: number): string =>
+    `/release/comment/all/${releaseId}/${page}`,
+  releaseVideos: (releaseId: number): string => `/video/release/${releaseId}`,
   episodeTypes: (releaseId: number): string => `/episode/${releaseId}`,
   episodeSources: (releaseId: number, typeId: number): string => `/episode/${releaseId}/${typeId}`,
   episodes: (releaseId: number, typeId: number, sourceId: number): string =>
