@@ -22,11 +22,30 @@ import type {
   VideoExtractResult
 } from './types/player'
 import type {
+  ChangeLoginInfoResponse,
+  ChangeLoginResponse,
+  ChangePasswordResponse,
+  PrivacyField,
+  PrivacyLevel,
+  ProfileBadgeCategoryPageResponse,
+  ProfileBadgeEditResponse,
+  ProfileBadgeSectionsResponse,
+  ProfileBlogArticle,
+  ProfileBlogResponse,
+  ProfileDetails,
+  ProfileLoginHistoryItem,
+  ProfilePreferenceResponse,
+  ProfileResponse,
+  ProfileSocialEditPayload,
+  ProfileSocialResponse
+} from './types/profile'
+import type {
   Release,
   ReleaseComment,
   ReleaseCommentSort,
   ReleaseDetailsResponse,
   ReleaseFilterRequest,
+  ReleaseVideo,
   ReleaseVideosResponse
 } from './types/release'
 
@@ -57,10 +76,36 @@ export const IPC_CHANNELS = {
   CONFIG_URLS: 'config:urls',
   PLAYER_EXTRACT: 'player:extract',
   PLAYBACK_GET_RELEASE_STATE: 'playback:getReleaseState',
+  PLAYBACK_GET_ALL_STATES: 'playback:getAllStates',
   PLAYBACK_SAVE_PROGRESS: 'playback:saveProgress',
   PLAYBACK_TOGGLE_WATCHED: 'playback:toggleWatched',
   PLAYBACK_GET_SETTINGS: 'playback:getSettings',
-  PLAYBACK_UPDATE_SETTINGS: 'playback:updateSettings'
+  PLAYBACK_UPDATE_SETTINGS: 'playback:updateSettings',
+  PROFILE_GET: 'profile:get',
+  PROFILE_LOGIN_HISTORY: 'profile:loginHistory',
+  PROFILE_FRIENDS: 'profile:friends',
+  PROFILE_VOTES: 'profile:votes',
+  PROFILE_COLLECTIONS: 'profile:collections',
+  PROFILE_COMMENTS: 'profile:comments',
+  PROFILE_VIDEOS: 'profile:videos',
+  PROFILE_BADGES: 'profile:badges',
+  PROFILE_BADGE_CATEGORY: 'profile:badgeCategory',
+  PROFILE_BADGE_SELECT: 'profile:badgeSelect',
+  PROFILE_BADGE_REMOVE: 'profile:badgeRemove',
+  PROFILE_BLOG: 'profile:blog',
+  PROFILE_BLOG_ARTICLES: 'profile:blogArticles',
+  PROFILE_PREFERENCES: 'profile:preferences',
+  PROFILE_SOCIAL: 'profile:social',
+  PROFILE_EDIT_STATUS: 'profile:editStatus',
+  PROFILE_EDIT_SOCIAL: 'profile:editSocial',
+  PROFILE_EDIT_PRIVACY: 'profile:editPrivacy',
+  PROFILE_BLOCKLIST: 'profile:blocklist',
+  PROFILE_BLOCKLIST_REMOVE: 'profile:blocklistRemove',
+  PROFILE_LOGIN_INFO: 'profile:loginInfo',
+  PROFILE_CHANGE_LOGIN: 'profile:changeLogin',
+  PROFILE_CHANGE_PASSWORD: 'profile:changePassword',
+  PROFILE_PICK_UPLOAD_AVATAR: 'profile:pickUploadAvatar',
+  PROFILE_DELETE_AVATAR: 'profile:deleteAvatar'
 } as const
 
 export interface AnixartApi {
@@ -137,6 +182,7 @@ export interface AnixartApi {
     sourceName?: string
   ) => Promise<IpcResult<VideoExtractResult>>
   getReleasePlaybackState: (releaseId: number) => Promise<IpcResult<ReleasePlaybackState>>
+  getAllPlaybackStates: () => Promise<IpcResult<Record<string, ReleasePlaybackState>>>
   saveEpisodeProgress: (payload: SaveProgressPayload) => Promise<IpcResult<ReleasePlaybackState>>
   toggleEpisodeWatched: (
     releaseId: number,
@@ -147,4 +193,63 @@ export interface AnixartApi {
   updatePlaybackSettings: (
     partialSettings: Partial<PlaybackSettings>
   ) => Promise<IpcResult<PlaybackSettings>>
+  getProfile: (id: number) => Promise<IpcResult<ProfileResponse>>
+  getProfileLoginHistory: (
+    profileId: number,
+    page: number
+  ) => Promise<IpcResult<AnixartPageableResponse<ProfileLoginHistoryItem>>>
+  getProfileFriends: (
+    profileId: number,
+    page: number
+  ) => Promise<IpcResult<AnixartPageableResponse<ProfileDetails>>>
+  getProfileVotes: (
+    profileId: number,
+    page: number,
+    sort?: number
+  ) => Promise<IpcResult<AnixartPageableResponse<Release>>>
+  getProfileCollections: (
+    profileId: number,
+    page: number,
+    sort?: number
+  ) => Promise<IpcResult<AnixartPageableResponse<CollectionItem>>>
+  getProfileComments: (
+    profileId: number,
+    page: number,
+    sort?: number
+  ) => Promise<IpcResult<AnixartPageableResponse<ReleaseComment>>>
+  getProfileVideos: (
+    profileId: number,
+    page: number
+  ) => Promise<IpcResult<AnixartPageableResponse<ReleaseVideo>>>
+  getProfileBadges: (profileId: number) => Promise<IpcResult<ProfileBadgeSectionsResponse>>
+  getProfileBadgeCategory: (
+    profileId: number,
+    categoryId: number,
+    page: number
+  ) => Promise<IpcResult<ProfileBadgeCategoryPageResponse>>
+  selectProfileBadge: (badgeId: number) => Promise<IpcResult<ProfileBadgeEditResponse>>
+  removeProfileBadge: () => Promise<IpcResult<AnixartResponse>>
+  getProfileBlog: (profileId: number) => Promise<IpcResult<ProfileBlogResponse>>
+  getProfileBlogArticles: (
+    channelId: number,
+    page: number
+  ) => Promise<IpcResult<AnixartPageableResponse<ProfileBlogArticle>>>
+  getProfilePreferences: () => Promise<IpcResult<ProfilePreferenceResponse>>
+  getProfileSocials: (profileId?: number) => Promise<IpcResult<ProfileSocialResponse>>
+  editProfileStatus: (status: string) => Promise<IpcResult<ProfilePreferenceResponse>>
+  editProfileSocials: (payload: ProfileSocialEditPayload) => Promise<IpcResult<AnixartResponse>>
+  editProfilePrivacy: (
+    field: PrivacyField,
+    permission: PrivacyLevel
+  ) => Promise<IpcResult<AnixartResponse>>
+  getBlocklist: (page: number) => Promise<IpcResult<AnixartPageableResponse<ProfileDetails>>>
+  removeFromBlocklist: (profileId: number) => Promise<IpcResult<AnixartResponse>>
+  getChangeLoginInfo: () => Promise<IpcResult<ChangeLoginInfoResponse>>
+  changeLogin: (newLogin: string) => Promise<IpcResult<ChangeLoginResponse>>
+  changePassword: (
+    currentPassword: string,
+    newPassword: string
+  ) => Promise<IpcResult<ChangePasswordResponse>>
+  pickAndUploadAvatar: () => Promise<IpcResult<ProfilePreferenceResponse | null>>
+  deleteAvatar: () => Promise<IpcResult<ProfilePreferenceResponse>>
 }

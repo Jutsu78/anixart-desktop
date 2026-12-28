@@ -267,6 +267,7 @@ export function VideoPlayerModal({
       lastSavedAtRef.current = Date.now()
       saveProgressMutate({
         releaseId,
+        releaseTitle,
         typeId: voiceover.id,
         typeName: voiceover.name,
         sourceId: source.id,
@@ -280,6 +281,7 @@ export function VideoPlayerModal({
     [
       currentEpisode,
       releaseId,
+      releaseTitle,
       voiceover.id,
       voiceover.name,
       source.id,
@@ -306,6 +308,7 @@ export function VideoPlayerModal({
       if (snap && (snap.timeSec > 1 || snap.durationSec > 0)) {
         saveProgressMutate({
           releaseId,
+          releaseTitle,
           typeId: voiceover.id,
           typeName: voiceover.name,
           sourceId: source.id,
@@ -317,7 +320,15 @@ export function VideoPlayerModal({
         })
       }
     }
-  }, [releaseId, voiceover.id, voiceover.name, source.id, source.name, saveProgressMutate])
+  }, [
+    releaseId,
+    releaseTitle,
+    voiceover.id,
+    voiceover.name,
+    source.id,
+    source.name,
+    saveProgressMutate
+  ])
 
   const syncWatchedToServer = useCallback(
     (episode: Episode) => {

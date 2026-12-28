@@ -59,6 +59,17 @@ export function useReleasePlaybackState(
   })
 }
 
+export function useAllPlaybackStates(
+  enabled = true
+): UseQueryResult<Record<string, ReleasePlaybackState>, Error> {
+  return useQuery({
+    queryKey: ['playback', 'all'],
+    enabled,
+    staleTime: 30_000,
+    queryFn: async () => unwrapIpcResult(await window.anixart.getAllPlaybackStates())
+  })
+}
+
 export function useSaveEpisodeProgress(): UseMutationResult<
   ReleasePlaybackState,
   Error,
@@ -71,6 +82,7 @@ export function useSaveEpisodeProgress(): UseMutationResult<
       unwrapIpcResult(await window.anixart.saveEpisodeProgress(payload)),
     onSuccess: (updated, variables) => {
       queryClient.setQueryData(['playback', 'release', variables.releaseId], updated)
+      void queryClient.invalidateQueries({ queryKey: ['playback', 'all'] })
     }
   })
 }
@@ -93,6 +105,7 @@ export function useToggleEpisodeWatched(): UseMutationResult<
       unwrapIpcResult(await window.anixart.toggleEpisodeWatched(releaseId, position, isWatched)),
     onSuccess: (updated, variables) => {
       queryClient.setQueryData(['playback', 'release', variables.releaseId], updated)
+      void queryClient.invalidateQueries({ queryKey: ['playback', 'all'] })
     }
   })
 }

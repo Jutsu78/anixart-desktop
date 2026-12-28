@@ -3,6 +3,7 @@ import { electronAPI } from '@electron-toolkit/preload'
 import { IPC_CHANNELS, type AnixartApi } from '@shared/ipc'
 import type { BookmarkListStatus, BookmarkSort } from '@shared/types/auth'
 import type { PlaybackSettings, SaveProgressPayload } from '@shared/types/player'
+import type { PrivacyField, PrivacyLevel, ProfileSocialEditPayload } from '@shared/types/profile'
 import type { ReleaseCommentSort, ReleaseFilterRequest } from '@shared/types/release'
 
 const anixart: AnixartApi = {
@@ -68,13 +69,56 @@ const anixart: AnixartApi = {
     ipcRenderer.invoke(IPC_CHANNELS.PLAYER_EXTRACT, url, sourceName),
   getReleasePlaybackState: (releaseId: number) =>
     ipcRenderer.invoke(IPC_CHANNELS.PLAYBACK_GET_RELEASE_STATE, releaseId),
+  getAllPlaybackStates: () => ipcRenderer.invoke(IPC_CHANNELS.PLAYBACK_GET_ALL_STATES),
   saveEpisodeProgress: (payload: SaveProgressPayload) =>
     ipcRenderer.invoke(IPC_CHANNELS.PLAYBACK_SAVE_PROGRESS, payload),
   toggleEpisodeWatched: (releaseId: number, position: number, isWatched: boolean) =>
     ipcRenderer.invoke(IPC_CHANNELS.PLAYBACK_TOGGLE_WATCHED, releaseId, position, isWatched),
   getPlaybackSettings: () => ipcRenderer.invoke(IPC_CHANNELS.PLAYBACK_GET_SETTINGS),
   updatePlaybackSettings: (partialSettings: Partial<PlaybackSettings>) =>
-    ipcRenderer.invoke(IPC_CHANNELS.PLAYBACK_UPDATE_SETTINGS, partialSettings)
+    ipcRenderer.invoke(IPC_CHANNELS.PLAYBACK_UPDATE_SETTINGS, partialSettings),
+  getProfile: (id: number) => ipcRenderer.invoke(IPC_CHANNELS.PROFILE_GET, id),
+  getProfileLoginHistory: (profileId: number, page: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROFILE_LOGIN_HISTORY, profileId, page),
+  getProfileFriends: (profileId: number, page: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROFILE_FRIENDS, profileId, page),
+  getProfileVotes: (profileId: number, page: number, sort?: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROFILE_VOTES, profileId, page, sort),
+  getProfileCollections: (profileId: number, page: number, sort?: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROFILE_COLLECTIONS, profileId, page, sort),
+  getProfileComments: (profileId: number, page: number, sort?: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROFILE_COMMENTS, profileId, page, sort),
+  getProfileVideos: (profileId: number, page: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROFILE_VIDEOS, profileId, page),
+  getProfileBadges: (profileId: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROFILE_BADGES, profileId),
+  getProfileBadgeCategory: (profileId: number, categoryId: number, page: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROFILE_BADGE_CATEGORY, profileId, categoryId, page),
+  selectProfileBadge: (badgeId: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROFILE_BADGE_SELECT, badgeId),
+  removeProfileBadge: () => ipcRenderer.invoke(IPC_CHANNELS.PROFILE_BADGE_REMOVE),
+  getProfileBlog: (profileId: number) => ipcRenderer.invoke(IPC_CHANNELS.PROFILE_BLOG, profileId),
+  getProfileBlogArticles: (channelId: number, page: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROFILE_BLOG_ARTICLES, channelId, page),
+  getProfilePreferences: () => ipcRenderer.invoke(IPC_CHANNELS.PROFILE_PREFERENCES),
+  getProfileSocials: (profileId?: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROFILE_SOCIAL, profileId),
+  editProfileStatus: (status: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROFILE_EDIT_STATUS, status),
+  editProfileSocials: (payload: ProfileSocialEditPayload) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROFILE_EDIT_SOCIAL, payload),
+  editProfilePrivacy: (field: PrivacyField, permission: PrivacyLevel) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROFILE_EDIT_PRIVACY, field, permission),
+  getBlocklist: (page: number) => ipcRenderer.invoke(IPC_CHANNELS.PROFILE_BLOCKLIST, page),
+  removeFromBlocklist: (profileId: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROFILE_BLOCKLIST_REMOVE, profileId),
+  getChangeLoginInfo: () => ipcRenderer.invoke(IPC_CHANNELS.PROFILE_LOGIN_INFO),
+  changeLogin: (newLogin: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROFILE_CHANGE_LOGIN, newLogin),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROFILE_CHANGE_PASSWORD, currentPassword, newPassword),
+  pickAndUploadAvatar: () => ipcRenderer.invoke(IPC_CHANNELS.PROFILE_PICK_UPLOAD_AVATAR),
+  deleteAvatar: () => ipcRenderer.invoke(IPC_CHANNELS.PROFILE_DELETE_AVATAR)
 }
 
 if (process.contextIsolated) {

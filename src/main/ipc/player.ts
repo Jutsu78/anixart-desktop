@@ -2,6 +2,7 @@ import { ipcMain } from 'electron'
 import { IPC_CHANNELS } from '@shared/ipc'
 import type { PlaybackSettings, SaveProgressPayload } from '@shared/types/player'
 import {
+  getAllPlaybackStates,
   getPlaybackSettings,
   getReleasePlaybackState,
   saveEpisodeProgress,
@@ -18,6 +19,10 @@ export function registerPlayerHandlers(): void {
 
   ipcMain.handle(IPC_CHANNELS.PLAYBACK_GET_RELEASE_STATE, (_event, releaseId: number) =>
     executeIpc(async () => getReleasePlaybackState(releaseId))
+  )
+
+  ipcMain.handle(IPC_CHANNELS.PLAYBACK_GET_ALL_STATES, () =>
+    executeIpc(async () => getAllPlaybackStates())
   )
 
   ipcMain.handle(IPC_CHANNELS.PLAYBACK_SAVE_PROGRESS, (_event, payload: SaveProgressPayload) =>

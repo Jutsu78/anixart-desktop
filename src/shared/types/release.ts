@@ -55,6 +55,7 @@ export interface ReleaseComment {
   reply_count: number
   can_like: boolean
   posted_at_episode?: number | null
+  release?: Release | null
 }
 
 export type ReleaseCommentSort = 1 | 2 | 3
@@ -130,6 +131,8 @@ export interface Release {
   vote_4_count: number
   vote_5_count: number
   your_vote: number | null
+  my_vote?: number | null
+  voted_at?: number | null
   episodes_released: number | null
   episodes_total: number | null
   duration: number

@@ -58,12 +58,14 @@ export interface EpisodeProgressEntry {
 }
 
 export interface ReleasePlaybackState {
+  releaseTitle?: string
   lastEpisode: LastWatchedEpisode | null
   episodes: Record<string, EpisodeProgressEntry>
 }
 
 export interface SaveProgressPayload {
   releaseId: number
+  releaseTitle?: string
   typeId: number
   typeName: string
   sourceId: number

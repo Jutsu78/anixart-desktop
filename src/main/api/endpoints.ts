@@ -7,7 +7,41 @@ export const ANIXART_ENDPOINTS = {
   configUrls: '/config/urls',
   signIn: '/auth/signIn',
   profile: (id: number): string => `/profile/${id}`,
+  profileLoginHistory: (id: number, page: number): string =>
+    `/profile/login/history/all/${id}/${page}`,
+  profileFriends: (id: number, page: number): string => `/profile/friend/all/${id}/${page}`,
+  profileVotedReleases: (profileId: number, page: number): string =>
+    `/profile/vote/release/voted/${profileId}/${page}`,
+  profileCollections: (profileId: number, page: number): string =>
+    `/collection/all/profile/${profileId}/${page}`,
+  profileComments: (profileId: number, page: number): string =>
+    `/release/comment/all/profile/${profileId}/${page}`,
+  profileVideos: (profileId: number, page: number): string => `/video/profile/${profileId}/${page}`,
+  profileBadgeList: (profileId: number): string => `/profile/${profileId}/badge/list`,
+  profileBadgeCategory: (profileId: number, categoryId: number, page: number): string =>
+    `/profile/${profileId}/badge/list/${categoryId}/${page}`,
+  profileBadgeEdit: (badgeId: number): string => `/profile/preference/badge/edit/${badgeId}`,
+  profileBadgeRemove: '/profile/preference/badge/remove',
   profilePreferenceMy: '/profile/preference/my',
+  profileStatusEdit: '/profile/preference/status/edit',
+  profileSocialMy: '/profile/preference/social',
+  profileSocialByProfile: (id: number): string => `/profile/social/${id}`,
+  profileSocialEdit: '/profile/preference/social/edit',
+  profilePrivacyStatsEdit: '/profile/preference/privacy/stats/edit',
+  profilePrivacyCountsEdit: '/profile/preference/privacy/counts/edit',
+  profilePrivacySocialEdit: '/profile/preference/privacy/social/edit',
+  profilePrivacyFriendRequestsEdit: '/profile/preference/privacy/friendRequests/edit',
+  profileBlocklist: (page: number): string => `/profile/blocklist/all/${page}`,
+  profileBlocklistAdd: (id: number): string => `/profile/blocklist/add/${id}`,
+  profileBlocklistRemove: (id: number): string => `/profile/blocklist/remove/${id}`,
+  profilePasswordChange: '/profile/preference/password/change',
+  profileLoginInfo: '/profile/preference/login/info',
+  profileLoginChange: '/profile/preference/login/change',
+  profileAvatarEdit: '/profile/preference/avatar/edit',
+  profileAvatarDelete: '/profile/preference/avatar/delete',
+  profileBlog: (profileId: number): string => `/channel/blog/${profileId}`,
+  channelArticles: (channelId: number, page: number): string =>
+    `/channel/${channelId}/article/all/${page}`,
   profileListMy: (status: number, page: number): string => `/profile/list/all/${status}/${page}`,
   profileListByProfile: (profileId: number, status: number, page: number): string =>
     `/profile/list/all/${profileId}/${status}/${page}`,

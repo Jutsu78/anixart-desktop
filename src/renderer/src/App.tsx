@@ -2,39 +2,73 @@ import { useState } from 'react'
 import type { Release, ReleaseFilterRequest } from '@shared/types/release'
 import { AuthModal } from './components/AuthModal'
 import { FilterDrawer } from './components/FilterDrawer'
+import { FriendsModal } from './components/ProfileModals'
 import { Sidebar, type NavSection } from './components/Sidebar'
 import { countActiveFilterFields, type HomeTabId } from './constants/catalog'
 import { useAuthSession, useSignOut } from './hooks/useAuth'
-import { BookmarksPage } from './pages/BookmarksPage'
+import { BookmarksPage, type BookmarksTabId } from './pages/BookmarksPage'
+import { EditProfilePage } from './pages/EditProfilePage'
 import { HomePage } from './pages/HomePage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
-import { ProfileStubPage } from './pages/ProfileStubPage'
+import { ProfilePage } from './pages/ProfilePage'
 import { ReleasePage } from './pages/ReleasePage'
 import { SearchPage } from './pages/SearchPage'
+
+type OverlayView =
+  | { kind: 'release'; releaseId: number }
+  | { kind: 'profile'; profileId: number }
+  | { kind: 'edit-profile' }
 
 function App(): React.JSX.Element {
   const [activeSection, setActiveSection] = useState<NavSection>('home')
   const [activeHomeTab, setActiveHomeTab] = useState<HomeTabId>('anime')
+  const [bookmarksTab, setBookmarksTab] = useState<BookmarksTabId>('watching')
   const [customFilter, setCustomFilter] = useState<ReleaseFilterRequest | null>(null)
   const [isFilterOpen, setIsFilterOpen] = useState(false)
   const [isAuthOpen, setIsAuthOpen] = useState(false)
-  const [releaseHistory, setReleaseHistory] = useState<number[]>([])
+  const [isMyFriendsOpen, setIsMyFriendsOpen] = useState(false)
+  const [viewStack, setViewStack] = useState<OverlayView[]>([])
   const [searchQuery, setSearchQuery] = useState('')
 
   const sessionQuery = useAuthSession()
   const signOut = useSignOut()
   const session = sessionQuery.data
   const isAuthenticated = Boolean(session?.isAuthenticated)
+  const currentUserId = session?.profileId ?? null
 
-  const currentReleaseId =
-    releaseHistory.length > 0 ? releaseHistory[releaseHistory.length - 1] : null
+  const currentView = viewStack.length > 0 ? viewStack[viewStack.length - 1] : null
 
   const handleOpenReleaseById = (releaseId: number): void => {
-    setReleaseHistory((prev) => {
-      if (prev[prev.length - 1] === releaseId) {
+    setViewStack((prev) => {
+      const top = prev[prev.length - 1]
+      if (top?.kind === 'release' && top.releaseId === releaseId) {
         return prev
       }
-      return [...prev, releaseId]
+      return [...prev, { kind: 'release', releaseId }]
+    })
+  }
+
+  const handleOpenProfileById = (profileId: number): void => {
+    setViewStack((prev) => {
+      const top = prev[prev.length - 1]
+      if (top?.kind === 'profile' && top.profileId === profileId) {
+        return prev
+      }
+      return [...prev, { kind: 'profile', profileId }]
+    })
+  }
+
+  const handleOpenEditProfile = (): void => {
+    if (!isAuthenticated) {
+      setIsAuthOpen(true)
+      return
+    }
+    setViewStack((prev) => {
+      const top = prev[prev.length - 1]
+      if (top?.kind === 'edit-profile') {
+        return prev
+      }
+      return [...prev, { kind: 'edit-profile' }]
     })
   }
 
@@ -42,23 +76,31 @@ function App(): React.JSX.Element {
     handleOpenReleaseById(release.id)
   }
 
-  const handleBackFromRelease = (): void => {
-    setReleaseHistory((prev) => prev.slice(0, -1))
+  const handlePopView = (): void => {
+    setViewStack((prev) => prev.slice(0, -1))
   }
 
   const handleSelectSection = (section: NavSection): void => {
     setActiveSection(section)
-    setReleaseHistory([])
+    setViewStack([])
+  }
+
+  const handleOpenBookmarks = (tab?: BookmarksTabId): void => {
+    if (tab) {
+      setBookmarksTab(tab)
+    }
+    setActiveSection('bookmarks')
+    setViewStack([])
   }
 
   const handleSelectHomeTab = (tab: HomeTabId): void => {
     setActiveHomeTab(tab)
     setCustomFilter(null)
-    setReleaseHistory([])
+    setViewStack([])
   }
 
   const handleSelectGenre = (genre: string): void => {
-    setReleaseHistory([])
+    setViewStack([])
     setActiveSection('home')
     setCustomFilter({ genres: [genre], sort: 0 })
   }
@@ -67,7 +109,7 @@ function App(): React.JSX.Element {
     setCustomFilter(countActiveFilterFields(filter) > 0 ? filter : null)
     setIsFilterOpen(false)
     setActiveSection('home')
-    setReleaseHistory([])
+    setViewStack([])
   }
 
   const handleResetFilter = (): void => {
@@ -78,6 +120,8 @@ function App(): React.JSX.Element {
   const handleSignOut = (): void => {
     signOut.mutate(undefined, {
       onSuccess: () => {
+        setIsMyFriendsOpen(false)
+        setViewStack([])
         if (activeSection === 'profile') {
           setActiveSection('home')
         }
@@ -92,20 +136,39 @@ function App(): React.JSX.Element {
         session={session}
         onSelectSection={handleSelectSection}
         onOpenAuth={() => setIsAuthOpen(true)}
+        onOpenEditProfile={handleOpenEditProfile}
+        onOpenFriends={() => setIsMyFriendsOpen(true)}
         onSignOut={handleSignOut}
       />
 
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#0E0E10]">
-        {currentReleaseId !== null ? (
+        {currentView?.kind === 'release' ? (
           <ReleasePage
-            key={currentReleaseId}
-            releaseId={currentReleaseId}
+            key={`release-${currentView.releaseId}`}
+            releaseId={currentView.releaseId}
             isAuthenticated={isAuthenticated}
             onOpenAuth={() => setIsAuthOpen(true)}
-            onBack={handleBackFromRelease}
+            onBack={handlePopView}
             onOpenRelease={handleOpenReleaseById}
+            onOpenProfile={handleOpenProfileById}
             onSelectGenre={handleSelectGenre}
           />
+        ) : currentView?.kind === 'profile' ? (
+          <ProfilePage
+            key={`profile-${currentView.profileId}`}
+            profileId={currentView.profileId}
+            currentUserId={currentUserId}
+            isAuthenticated={isAuthenticated}
+            canGoBack
+            onBack={handlePopView}
+            onOpenAuth={() => setIsAuthOpen(true)}
+            onOpenEditProfile={handleOpenEditProfile}
+            onOpenRelease={handleOpenReleaseById}
+            onOpenProfile={handleOpenProfileById}
+            onOpenBookmarks={handleOpenBookmarks}
+          />
+        ) : currentView?.kind === 'edit-profile' ? (
+          <EditProfilePage session={session} onBack={handlePopView} onSignOut={handleSignOut} />
         ) : activeSection === 'home' ? (
           <HomePage
             activeTab={activeHomeTab}
@@ -125,14 +188,24 @@ function App(): React.JSX.Element {
         ) : activeSection === 'bookmarks' ? (
           <BookmarksPage
             isAuthenticated={isAuthenticated}
+            activeTab={bookmarksTab}
+            onSelectTab={setBookmarksTab}
             onOpenAuth={() => setIsAuthOpen(true)}
             onSelectRelease={handleSelectRelease}
           />
         ) : activeSection === 'profile' ? (
-          <ProfileStubPage
-            session={session}
-            onSignOut={handleSignOut}
+          <ProfilePage
+            key={`my-profile-${currentUserId ?? 'guest'}`}
+            profileId={isAuthenticated ? currentUserId : null}
+            currentUserId={currentUserId}
+            isAuthenticated={isAuthenticated}
+            canGoBack={false}
+            onBack={handlePopView}
             onOpenAuth={() => setIsAuthOpen(true)}
+            onOpenEditProfile={handleOpenEditProfile}
+            onOpenRelease={handleOpenReleaseById}
+            onOpenProfile={handleOpenProfileById}
+            onOpenBookmarks={handleOpenBookmarks}
           />
         ) : (
           <PlaceholderPage
@@ -151,6 +224,14 @@ function App(): React.JSX.Element {
       />
 
       <AuthModal open={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
+
+      <FriendsModal
+        open={isMyFriendsOpen}
+        profileId={currentUserId}
+        title="Мои друзья"
+        onClose={() => setIsMyFriendsOpen(false)}
+        onOpenProfile={handleOpenProfileById}
+      />
     </div>
   )
 }

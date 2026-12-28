@@ -30,11 +30,13 @@ import { formatHistoryTime, pluralize } from '../utils/format'
 
 interface BookmarksPageProps {
   isAuthenticated: boolean
+  activeTab: BookmarksTabId
+  onSelectTab: (tab: BookmarksTabId) => void
   onOpenAuth: () => void
   onSelectRelease: (release: Release) => void
 }
 
-type BookmarksTabId =
+export type BookmarksTabId =
   | 'collections'
   | 'history'
   | 'favorites'
@@ -303,10 +305,11 @@ function CollectionCard({ collection }: CollectionCardProps): React.JSX.Element 
 
 export function BookmarksPage({
   isAuthenticated,
+  activeTab,
+  onSelectTab,
   onOpenAuth,
   onSelectRelease
 }: BookmarksPageProps): React.JSX.Element {
-  const [activeTab, setActiveTab] = useState<BookmarksTabId>('watching')
   const [sort, setSort] = useState<BookmarkSort>(1)
 
   const activeTabDef = useMemo(
@@ -420,7 +423,7 @@ export function BookmarksPage({
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => onSelectTab(tab.id)}
                 className={`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
                   isSelected
                     ? 'bg-[#4A4259] text-white'

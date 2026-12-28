@@ -100,6 +100,81 @@ export function formatUnixDate(timestampSeconds: number): string {
   })
 }
 
+export function formatRegisterDate(timestampSeconds: number): string {
+  if (!timestampSeconds || timestampSeconds <= 0) {
+    return ''
+  }
+  const date = new Date(timestampSeconds * 1000)
+  return date
+    .toLocaleDateString('ru-RU', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    })
+    .replace(/\s*г\.$/, '')
+}
+
+export function formatDayMonthShort(timestampSeconds: number): string {
+  if (!timestampSeconds || timestampSeconds <= 0) {
+    return ''
+  }
+  const date = new Date(timestampSeconds * 1000)
+  const day = String(date.getDate()).padStart(2, '0')
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  return `${day}.${month}`
+}
+
+export function formatFullRussianDate(timestampSeconds: number): string {
+  if (!timestampSeconds || timestampSeconds <= 0) {
+    return ''
+  }
+  const date = new Date(timestampSeconds * 1000)
+  return date
+    .toLocaleDateString('ru-RU', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    })
+    .replace(/\s*г\.$/, '')
+}
+
+export function toCalendarDayKey(timestampMs: number): string {
+  if (!timestampMs || timestampMs <= 0) {
+    return ''
+  }
+  const date = new Date(timestampMs)
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+export function formatWatchedDuration(totalMinutes: number): string {
+  const safe = Math.max(0, Math.round(totalMinutes))
+  if (safe === 0) {
+    return '0 мин'
+  }
+  const days = Math.floor(safe / 1440)
+  const hours = Math.floor((safe % 1440) / 60)
+  const minutes = safe % 60
+
+  if (days > 0) {
+    if (hours > 0) {
+      return `~ ${pluralize(days, 'день', 'дня', 'дней')} ${pluralize(hours, 'час', 'часа', 'часов')}`
+    }
+    return `~ ${pluralize(days, 'день', 'дня', 'дней')}`
+  }
+
+  if (hours > 0) {
+    if (minutes > 0) {
+      return `~ ${pluralize(hours, 'час', 'часа', 'часов')} ${minutes} мин`
+    }
+    return `~ ${pluralize(hours, 'час', 'часа', 'часов')}`
+  }
+
+  return `~ ${minutes} мин`
+}
+
 export function formatHistoryTime(timestampSeconds: number): string {
   if (!timestampSeconds || timestampSeconds <= 0) {
     return ''

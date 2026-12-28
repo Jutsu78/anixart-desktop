@@ -96,9 +96,23 @@ export function getReleasePlaybackState(releaseId: number): ReleasePlaybackState
     }
   }
   return {
+    releaseTitle: existing.releaseTitle,
     lastEpisode: existing.lastEpisode ? { ...existing.lastEpisode } : null,
     episodes: { ...existing.episodes }
   }
+}
+
+export function getAllPlaybackStates(): Record<string, ReleasePlaybackState> {
+  const store = loadStore()
+  const result: Record<string, ReleasePlaybackState> = {}
+  for (const [releaseKey, state] of Object.entries(store.releases)) {
+    result[releaseKey] = {
+      releaseTitle: state.releaseTitle,
+      lastEpisode: state.lastEpisode ? { ...state.lastEpisode } : null,
+      episodes: { ...state.episodes }
+    }
+  }
+  return result
 }
 
 export function saveEpisodeProgress(payload: SaveProgressPayload): ReleasePlaybackState {
@@ -110,6 +124,10 @@ export function saveEpisodeProgress(payload: SaveProgressPayload): ReleasePlayba
   const current: ReleasePlaybackState = store.releases[releaseKey] ?? {
     lastEpisode: null,
     episodes: {}
+  }
+
+  if (payload.releaseTitle?.trim()) {
+    current.releaseTitle = payload.releaseTitle.trim()
   }
 
   const prevEpisode = current.episodes[episodeKey]

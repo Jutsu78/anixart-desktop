@@ -14,7 +14,24 @@ import type {
   EpisodesResponse,
   EpisodeTypesResponse
 } from '@shared/types/episode'
-import type { ProfileResponse } from '@shared/types/profile'
+import type {
+  ChangeLoginInfoResponse,
+  ChangeLoginResponse,
+  ChangePasswordResponse,
+  PrivacyField,
+  PrivacyLevel,
+  ProfileBadgeCategoryPageResponse,
+  ProfileBadgeEditResponse,
+  ProfileBadgeSectionsResponse,
+  ProfileBlogArticle,
+  ProfileBlogResponse,
+  ProfileDetails,
+  ProfileLoginHistoryItem,
+  ProfilePreferenceResponse,
+  ProfileResponse,
+  ProfileSocialEditPayload,
+  ProfileSocialResponse
+} from '@shared/types/profile'
 import type {
   Release,
   ReleaseComment,
@@ -22,6 +39,7 @@ import type {
   ReleaseDetailsResponse,
   ReleaseFilterRequest,
   ReleaseSearchRequest,
+  ReleaseVideo,
   ReleaseVideosResponse
 } from '@shared/types/release'
 import {
@@ -71,6 +89,7 @@ interface RequestOptions {
   query?: QueryParams
   body?: unknown
   formBody?: Record<string, string>
+  multipartBody?: FormData
   apiVersion?: AnixartApiVersion
   headers?: Record<string, string>
   expectCode?: boolean
@@ -122,9 +141,11 @@ export class AnixartClient {
 
     const url = buildEndpointUrl(this.baseUrl, path, query)
     const extraHeaders: Record<string, string> = { ...(options.headers ?? {}) }
-    let requestBody: string | undefined
+    let requestBody: BodyInit | undefined
 
-    if (options.formBody !== undefined) {
+    if (options.multipartBody !== undefined) {
+      requestBody = options.multipartBody
+    } else if (options.formBody !== undefined) {
       extraHeaders['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8'
       requestBody = new URLSearchParams(options.formBody).toString()
     } else if (options.body !== undefined) {
@@ -135,6 +156,10 @@ export class AnixartClient {
       apiVersion: options.apiVersion,
       extra: extraHeaders
     })
+
+    if (options.multipartBody !== undefined) {
+      delete headers['Content-Type']
+    }
 
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), timeoutMs)
@@ -234,11 +259,257 @@ export class AnixartClient {
     })
   }
 
-  getMyPreferences(tokenOverride?: string | null): Promise<AnixartResponse> {
-    return this.request<AnixartResponse>(ANIXART_ENDPOINTS.profilePreferenceMy, {
+  getProfileLoginHistory(
+    profileId: number,
+    page: number
+  ): Promise<AnixartPageableResponse<ProfileLoginHistoryItem>> {
+    return this.request<AnixartPageableResponse<ProfileLoginHistoryItem>>(
+      ANIXART_ENDPOINTS.profileLoginHistory(profileId, page),
+      {
+        method: 'GET'
+      }
+    )
+  }
+
+  getProfileFriends(
+    profileId: number,
+    page: number
+  ): Promise<AnixartPageableResponse<ProfileDetails>> {
+    return this.request<AnixartPageableResponse<ProfileDetails>>(
+      ANIXART_ENDPOINTS.profileFriends(profileId, page),
+      {
+        method: 'GET'
+      }
+    )
+  }
+
+  getProfileVotedReleases(
+    profileId: number,
+    page: number,
+    sort = 1
+  ): Promise<AnixartPageableResponse<Release>> {
+    return this.request<AnixartPageableResponse<Release>>(
+      ANIXART_ENDPOINTS.profileVotedReleases(profileId, page),
+      {
+        method: 'GET',
+        query: { sort }
+      }
+    )
+  }
+
+  getProfileCollections(
+    profileId: number,
+    page: number,
+    sort?: number
+  ): Promise<AnixartPageableResponse<CollectionItem>> {
+    return this.request<AnixartPageableResponse<CollectionItem>>(
+      ANIXART_ENDPOINTS.profileCollections(profileId, page),
+      {
+        method: 'GET',
+        query: sort !== undefined ? { sort } : undefined
+      }
+    )
+  }
+
+  getProfileComments(
+    profileId: number,
+    page: number,
+    sort?: number
+  ): Promise<AnixartPageableResponse<ReleaseComment>> {
+    return this.request<AnixartPageableResponse<ReleaseComment>>(
+      ANIXART_ENDPOINTS.profileComments(profileId, page),
+      {
+        method: 'GET',
+        query: sort !== undefined ? { sort } : undefined
+      }
+    )
+  }
+
+  getProfileVideos(
+    profileId: number,
+    page: number
+  ): Promise<AnixartPageableResponse<ReleaseVideo>> {
+    return this.request<AnixartPageableResponse<ReleaseVideo>>(
+      ANIXART_ENDPOINTS.profileVideos(profileId, page),
+      {
+        method: 'GET'
+      }
+    )
+  }
+
+  getProfileBadges(profileId: number): Promise<ProfileBadgeSectionsResponse> {
+    return this.request<ProfileBadgeSectionsResponse>(
+      ANIXART_ENDPOINTS.profileBadgeList(profileId),
+      {
+        method: 'GET'
+      }
+    )
+  }
+
+  getProfileBadgeCategory(
+    profileId: number,
+    categoryId: number,
+    page: number
+  ): Promise<ProfileBadgeCategoryPageResponse> {
+    return this.request<ProfileBadgeCategoryPageResponse>(
+      ANIXART_ENDPOINTS.profileBadgeCategory(profileId, categoryId, page),
+      {
+        method: 'GET'
+      }
+    )
+  }
+
+  selectProfileBadge(badgeId: number): Promise<ProfileBadgeEditResponse> {
+    return this.request<ProfileBadgeEditResponse>(ANIXART_ENDPOINTS.profileBadgeEdit(badgeId), {
+      method: 'GET'
+    })
+  }
+
+  removeProfileBadge(): Promise<AnixartResponse> {
+    return this.request<AnixartResponse>(ANIXART_ENDPOINTS.profileBadgeRemove, {
+      method: 'GET'
+    })
+  }
+
+  getMyPreferences(tokenOverride?: string | null): Promise<ProfilePreferenceResponse> {
+    return this.request<ProfilePreferenceResponse>(ANIXART_ENDPOINTS.profilePreferenceMy, {
       method: 'GET',
       tokenOverride
     })
+  }
+
+  editMyStatus(status: string): Promise<ProfilePreferenceResponse> {
+    return this.request<ProfilePreferenceResponse>(ANIXART_ENDPOINTS.profileStatusEdit, {
+      method: 'POST',
+      body: { status }
+    })
+  }
+
+  getMySocials(): Promise<ProfileSocialResponse> {
+    return this.request<ProfileSocialResponse>(ANIXART_ENDPOINTS.profileSocialMy, {
+      method: 'GET'
+    })
+  }
+
+  getProfileSocials(profileId: number): Promise<ProfileSocialResponse> {
+    return this.request<ProfileSocialResponse>(
+      ANIXART_ENDPOINTS.profileSocialByProfile(profileId),
+      {
+        method: 'GET'
+      }
+    )
+  }
+
+  editMySocials(payload: ProfileSocialEditPayload): Promise<AnixartResponse> {
+    return this.request<AnixartResponse>(ANIXART_ENDPOINTS.profileSocialEdit, {
+      method: 'POST',
+      body: {
+        tgPage: payload.tgPage,
+        instPage: payload.instPage,
+        ttPage: payload.ttPage,
+        discordPage: payload.discordPage
+      }
+    })
+  }
+
+  editMyPrivacy(field: PrivacyField, permission: PrivacyLevel): Promise<AnixartResponse> {
+    const endpointMap: Record<PrivacyField, string> = {
+      stats: ANIXART_ENDPOINTS.profilePrivacyStatsEdit,
+      counts: ANIXART_ENDPOINTS.profilePrivacyCountsEdit,
+      social: ANIXART_ENDPOINTS.profilePrivacySocialEdit,
+      friendRequests: ANIXART_ENDPOINTS.profilePrivacyFriendRequestsEdit
+    }
+    return this.request<AnixartResponse>(endpointMap[field], {
+      method: 'POST',
+      body: { permission }
+    })
+  }
+
+  getBlocklist(page: number): Promise<AnixartPageableResponse<ProfileDetails>> {
+    return this.request<AnixartPageableResponse<ProfileDetails>>(
+      ANIXART_ENDPOINTS.profileBlocklist(page),
+      {
+        method: 'GET'
+      }
+    )
+  }
+
+  addToBlocklist(profileId: number): Promise<AnixartResponse> {
+    return this.request<AnixartResponse>(ANIXART_ENDPOINTS.profileBlocklistAdd(profileId), {
+      method: 'GET'
+    })
+  }
+
+  removeFromBlocklist(profileId: number): Promise<AnixartResponse> {
+    return this.request<AnixartResponse>(ANIXART_ENDPOINTS.profileBlocklistRemove(profileId), {
+      method: 'GET'
+    })
+  }
+
+  getChangeLoginInfo(): Promise<ChangeLoginInfoResponse> {
+    return this.request<ChangeLoginInfoResponse>(ANIXART_ENDPOINTS.profileLoginInfo, {
+      method: 'POST'
+    })
+  }
+
+  changeLogin(login: string): Promise<ChangeLoginResponse> {
+    return this.request<ChangeLoginResponse>(ANIXART_ENDPOINTS.profileLoginChange, {
+      method: 'POST',
+      query: { login }
+    })
+  }
+
+  changePassword(currentPassword: string, newPassword: string): Promise<ChangePasswordResponse> {
+    return this.request<ChangePasswordResponse>(ANIXART_ENDPOINTS.profilePasswordChange, {
+      method: 'POST',
+      formBody: {
+        current: currentPassword,
+        new: newPassword
+      }
+    })
+  }
+
+  uploadAvatar(
+    bytes: Uint8Array,
+    fileName: string,
+    mimeType: string
+  ): Promise<ProfilePreferenceResponse> {
+    const formData = new FormData()
+    const copy = new Uint8Array(bytes.byteLength)
+    copy.set(bytes)
+    const blob = new Blob([copy], { type: mimeType })
+    formData.append('file', blob, fileName)
+    formData.append('name', fileName)
+    return this.request<ProfilePreferenceResponse>(ANIXART_ENDPOINTS.profileAvatarEdit, {
+      method: 'POST',
+      multipartBody: formData,
+      timeoutMs: 30000
+    })
+  }
+
+  deleteAvatar(): Promise<ProfilePreferenceResponse> {
+    return this.request<ProfilePreferenceResponse>(ANIXART_ENDPOINTS.profileAvatarDelete, {
+      method: 'GET'
+    })
+  }
+
+  getProfileBlog(profileId: number): Promise<ProfileBlogResponse> {
+    return this.request<ProfileBlogResponse>(ANIXART_ENDPOINTS.profileBlog(profileId), {
+      method: 'GET'
+    })
+  }
+
+  getChannelArticles(
+    channelId: number,
+    page: number
+  ): Promise<AnixartPageableResponse<ProfileBlogArticle>> {
+    return this.request<AnixartPageableResponse<ProfileBlogArticle>>(
+      ANIXART_ENDPOINTS.channelArticles(channelId, page),
+      {
+        method: 'POST',
+        body: {}
+      }
+    )
   }
 
   getProfileList(

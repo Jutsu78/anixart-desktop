@@ -8,6 +8,7 @@ interface ReleaseCommentsProps {
   releaseId: number
   totalCount: number
   initialComments?: ReleaseComment[]
+  onOpenProfile?: (profileId: number) => void
 }
 
 const COMMENT_SORT_OPTIONS: readonly { value: ReleaseCommentSort; label: string }[] = [
@@ -20,12 +21,14 @@ interface CommentItemProps {
   comment: ReleaseComment
   isSpoilerRevealed: boolean
   onRevealSpoiler: (id: number) => void
+  onOpenProfile?: (profileId: number) => void
 }
 
 function CommentItem({
   comment,
   isSpoilerRevealed,
-  onRevealSpoiler
+  onRevealSpoiler,
+  onOpenProfile
 }: CommentItemProps): React.JSX.Element {
   const [avatarError, setAvatarError] = useState(false)
   const showSpoilerMask = comment.is_spoiler && !isSpoilerRevealed
@@ -33,7 +36,11 @@ function CommentItem({
   return (
     <article className="rounded-xl border border-white/[0.06] bg-[#222226]/55 p-4">
       <div className="flex items-start gap-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#2B2B31] text-zinc-500">
+        <button
+          type="button"
+          onClick={() => onOpenProfile?.(comment.profile.id)}
+          className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-[#2B2B31] text-zinc-500 transition-opacity hover:opacity-85"
+        >
           {comment.profile.avatar && !avatarError ? (
             <img
               src={comment.profile.avatar}
@@ -47,11 +54,17 @@ function CommentItem({
           ) : (
             <User className="h-4 w-4" />
           )}
-        </div>
+        </button>
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="text-sm font-semibold text-zinc-100">{comment.profile.login}</span>
+            <button
+              type="button"
+              onClick={() => onOpenProfile?.(comment.profile.id)}
+              className="cursor-pointer text-sm font-semibold text-zinc-100 transition-colors hover:text-white hover:underline"
+            >
+              {comment.profile.login}
+            </button>
             {comment.profile.is_sponsor && (
               <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
                 Спонсор
@@ -105,7 +118,8 @@ function CommentItem({
 export function ReleaseComments({
   releaseId,
   totalCount,
-  initialComments = []
+  initialComments = [],
+  onOpenProfile
 }: ReleaseCommentsProps): React.JSX.Element {
   const [sort, setSort] = useState<ReleaseCommentSort>(3)
   const [revealedSpoilers, setRevealedSpoilers] = useState<Set<number>>(() => new Set())
@@ -199,6 +213,7 @@ export function ReleaseComments({
               comment={comment}
               isSpoilerRevealed={revealedSpoilers.has(comment.id)}
               onRevealSpoiler={handleRevealSpoiler}
+              onOpenProfile={onOpenProfile}
             />
           ))}
 
