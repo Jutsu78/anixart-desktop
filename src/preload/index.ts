@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import { IPC_CHANNELS, type AnixartApi } from '@shared/ipc'
+import type { PlaybackSettings, SaveProgressPayload } from '@shared/types/player'
 import type { ReleaseCommentSort, ReleaseFilterRequest } from '@shared/types/release'
 
 const anixart: AnixartApi = {
@@ -20,7 +21,18 @@ const anixart: AnixartApi = {
     ipcRenderer.invoke(IPC_CHANNELS.EPISODE_SOURCES, releaseId, typeId),
   getEpisodes: (releaseId: number, typeId: number, sourceId: number, sort?: number) =>
     ipcRenderer.invoke(IPC_CHANNELS.EPISODE_LIST, releaseId, typeId, sourceId, sort),
-  getConfigUrls: () => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_URLS)
+  getConfigUrls: () => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_URLS),
+  extractEpisodeStreams: (url: string, sourceName?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PLAYER_EXTRACT, url, sourceName),
+  getReleasePlaybackState: (releaseId: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PLAYBACK_GET_RELEASE_STATE, releaseId),
+  saveEpisodeProgress: (payload: SaveProgressPayload) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PLAYBACK_SAVE_PROGRESS, payload),
+  toggleEpisodeWatched: (releaseId: number, position: number, isWatched: boolean) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PLAYBACK_TOGGLE_WATCHED, releaseId, position, isWatched),
+  getPlaybackSettings: () => ipcRenderer.invoke(IPC_CHANNELS.PLAYBACK_GET_SETTINGS),
+  updatePlaybackSettings: (partialSettings: Partial<PlaybackSettings>) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PLAYBACK_UPDATE_SETTINGS, partialSettings)
 }
 
 if (process.contextIsolated) {

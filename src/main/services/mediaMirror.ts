@@ -1,6 +1,3 @@
-import { session } from 'electron'
-import { ANIXART_USER_AGENT } from '../api/headers'
-
 const MIRROR_HOST_MAP: Record<string, string> = {
   's.anixmirai.com': 'mirror-s.anixmirai.com',
   's3.anixmirai.com': 'mirror-s3.anixmirai.com'
@@ -8,23 +5,16 @@ const MIRROR_HOST_MAP: Record<string, string> = {
 
 const HTTPS_UPGRADE_HOSTS = new Set(['img.youtube.com', 'i.ytimg.com'])
 
-const REWRITE_MEDIA_URLS = [
-  'https://s.anixmirai.com/*',
-  'http://s.anixmirai.com/*',
-  'https://s3.anixmirai.com/*',
-  'http://s3.anixmirai.com/*',
-  'http://img.youtube.com/*',
-  'http://i.ytimg.com/*'
-]
+const ANIXART_MEDIA_HOSTS = new Set([
+  's.anixmirai.com',
+  's3.anixmirai.com',
+  'mirror-s.anixmirai.com',
+  'mirror-s3.anixmirai.com'
+])
 
-const ANIXART_MEDIA_URLS = [
-  'https://mirror-s.anixmirai.com/*',
-  'https://mirror-s3.anixmirai.com/*',
-  'https://s.anixmirai.com/*',
-  'http://s.anixmirai.com/*',
-  'https://s3.anixmirai.com/*',
-  'http://s3.anixmirai.com/*'
-]
+export function isAnixartMediaHost(hostname: string): boolean {
+  return ANIXART_MEDIA_HOSTS.has(hostname)
+}
 
 export function rewriteToMirrorUrl(rawUrl: string): string | null {
   try {
@@ -43,28 +33,4 @@ export function rewriteToMirrorUrl(rawUrl: string): string | null {
   } catch {
     return null
   }
-}
-
-export function setupMediaMirror(): void {
-  const defaultSession = session.defaultSession
-
-  defaultSession.webRequest.onBeforeRequest({ urls: REWRITE_MEDIA_URLS }, (details, callback) => {
-    const redirectURL = rewriteToMirrorUrl(details.url)
-    if (redirectURL) {
-      callback({ redirectURL })
-      return
-    }
-    callback({})
-  })
-
-  defaultSession.webRequest.onBeforeSendHeaders(
-    { urls: ANIXART_MEDIA_URLS },
-    (details, callback) => {
-      const requestHeaders = { ...details.requestHeaders }
-      delete requestHeaders.Referer
-      delete requestHeaders.referer
-      requestHeaders['User-Agent'] = ANIXART_USER_AGENT
-      callback({ requestHeaders })
-    }
-  )
 }

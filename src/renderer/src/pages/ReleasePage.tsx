@@ -11,6 +11,7 @@ import {
   Heart,
   Info,
   MessageSquare,
+  Mic,
   Play,
   RefreshCw,
   Star
@@ -20,8 +21,13 @@ import { ReleaseComments } from '../components/ReleaseComments'
 import { ReleaseFranchise } from '../components/ReleaseFranchise'
 import { ReleaseRatingsLists } from '../components/ReleaseRatingsLists'
 import { ScreenshotLightbox } from '../components/ScreenshotLightbox'
-import { WatchModal } from '../components/WatchModal'
+import { WatchModal, type WatchInitialSelection } from '../components/WatchModal'
 import { SEASON_LABELS } from '../constants/catalog'
+import {
+  FALLBACK_PLAYBACK_SETTINGS,
+  usePlaybackSettings,
+  useReleasePlaybackState
+} from '../hooks/usePlayback'
 import { useReleaseDetails, useReleaseVideos } from '../hooks/useRelease'
 import { BOOKMARK_STATUS_STYLES } from '../styles/theme'
 import {
@@ -29,6 +35,7 @@ import {
   formatApiText,
   formatBroadcastSchedule,
   formatGrade,
+  formatPlayerTime,
   formatRussianCompact,
   formatUnixDate,
   normalizeImageUrl,
@@ -192,11 +199,16 @@ export function ReleasePage({
   const [guestHint, setGuestHint] = useState<string | null>(null)
   const [activeVideoCategoryId, setActiveVideoCategoryId] = useState<number | null>(null)
   const [watchOpen, setWatchOpen] = useState(false)
+  const [watchInitialSelection, setWatchInitialSelection] = useState<WatchInitialSelection | null>(
+    null
+  )
 
   const commentsRef = useRef<HTMLDivElement | null>(null)
 
   const releaseQuery = useReleaseDetails(releaseId)
   const videosQuery = useReleaseVideos(releaseId)
+  const playbackStateQuery = useReleasePlaybackState(releaseId)
+  const playbackSettingsQuery = usePlaybackSettings()
 
   const handlePosterRef = useCallback((node: HTMLImageElement | null) => {
     if (node && node.complete && node.naturalWidth > 0) {
@@ -325,6 +337,29 @@ export function ReleasePage({
   const description = formatApiText(release.description)
   const note = formatApiText(release.note)
   const isLongDescription = description.length > 320
+  const playbackSettings = playbackSettingsQuery.data ?? FALLBACK_PLAYBACK_SETTINGS
+  const lastEpisode = playbackStateQuery.data?.lastEpisode ?? null
+  const showContinueButton = Boolean(lastEpisode && playbackSettings.continueFromLast)
+
+  const handleOpenWatch = (): void => {
+    if (showContinueButton && lastEpisode) {
+      setWatchInitialSelection({
+        typeId: lastEpisode.typeId,
+        typeName: lastEpisode.typeName,
+        sourceId: lastEpisode.sourceId,
+        sourceName: lastEpisode.sourceName
+      })
+    } else {
+      setWatchInitialSelection(null)
+    }
+    setWatchOpen(true)
+  }
+
+  const handleOpenVoiceovers = (): void => {
+    setWatchInitialSelection(null)
+    setWatchOpen(true)
+  }
+
   const currentListStatus =
     LIST_STATUS_MENU.find((item) => item.id === (release.profile_list_status ?? 0)) ??
     LIST_STATUS_MENU[0]
@@ -429,15 +464,41 @@ export function ReleasePage({
                 </div>
 
                 <div className="space-y-3">
-                  <button
-                    type="button"
-                    disabled={release.is_play_disabled}
-                    onClick={() => setWatchOpen(true)}
-                    className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[#EAEAEA] px-6 py-3.5 text-sm font-semibold text-[#111113] shadow-lg transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <Play className="h-4 w-4 fill-current" />
-                    <span>{release.is_play_disabled ? 'Просмотр недоступен' : 'Смотреть'}</span>
-                  </button>
+                  <div className="flex items-stretch gap-2.5">
+                    <button
+                      type="button"
+                      disabled={release.is_play_disabled}
+                      onClick={handleOpenWatch}
+                      className="flex flex-1 cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[#EAEAEA] px-6 py-3 text-sm font-semibold text-[#111113] shadow-lg transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Play className="h-4 w-4 shrink-0 fill-current" />
+                      {showContinueButton && lastEpisode ? (
+                        <span className="flex flex-wrap items-center justify-center gap-x-2">
+                          <span>Продолжить</span>
+                          <span className="text-xs font-medium text-[#111113]/70">
+                            {lastEpisode.name}
+                            {lastEpisode.timeSec > 0
+                              ? ` • ${formatPlayerTime(lastEpisode.timeSec)}`
+                              : ''}
+                          </span>
+                        </span>
+                      ) : (
+                        <span>{release.is_play_disabled ? 'Просмотр недоступен' : 'Смотреть'}</span>
+                      )}
+                    </button>
+
+                    {showContinueButton && !release.is_play_disabled && (
+                      <button
+                        type="button"
+                        onClick={handleOpenVoiceovers}
+                        title="Выбрать другую озвучку"
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-white/[0.12] bg-[#18181B]/90 px-4 py-3 text-xs font-medium text-zinc-200 transition-colors hover:bg-[#222226] hover:text-white"
+                      >
+                        <Mic className="h-4 w-4" />
+                        <span>Озвучки</span>
+                      </button>
+                    )}
+                  </div>
 
                   <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                     <div className="relative">
@@ -781,7 +842,11 @@ export function ReleasePage({
         open={watchOpen}
         releaseId={release.id}
         releaseTitle={title}
-        onClose={() => setWatchOpen(false)}
+        initialSelection={watchInitialSelection}
+        onClose={() => {
+          setWatchOpen(false)
+          setWatchInitialSelection(null)
+        }}
       />
     </div>
   )
