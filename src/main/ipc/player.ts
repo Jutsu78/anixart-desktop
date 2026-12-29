@@ -66,6 +66,12 @@ export function registerPlayerHandlers(): void {
           appPatch.unverifiedSources = partialSettings.unverifiedSources
         if (partialSettings.kodikQuality !== undefined)
           appPatch.kodikQuality = partialSettings.kodikQuality
+        if (partialSettings.anime4kPreset !== undefined)
+          appPatch.anime4kPreset = partialSettings.anime4kPreset
+        if (partialSettings.anime4kTier !== undefined)
+          appPatch.anime4kTier = partialSettings.anime4kTier
+        if (partialSettings.videoFilters !== undefined)
+          appPatch.videoFilters = partialSettings.videoFilters
         if (Object.keys(appPatch).length > 0) {
           updateAppSettings(appPatch)
         }

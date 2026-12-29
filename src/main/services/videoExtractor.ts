@@ -7,6 +7,7 @@ const BROWSER_USER_AGENT =
 const EXTRACT_TIMEOUT_MS = 12000
 
 const KODIK_HOST_MARKERS = ['kodik', 'aniqit', 'anivod']
+const LIBRIA_HOST_MARKERS = ['libria.fun', 'anilibria.tv', 'anilibria.top', 'aniliberty.top']
 
 const kodikPostPathCache = new Map<string, string>()
 
@@ -200,7 +201,7 @@ async function extractKodikStreams(pageUrl: string): Promise<VideoExtractResult>
     pd_sign: String(parsedParams.pd_sign ?? ''),
     ref: String(parsedParams.ref ?? ''),
     ref_sign: String(parsedParams.ref_sign ?? ''),
-    bad_user: 'true',
+    bad_user: 'false',
     cdn_is_working: 'true',
     type: typeMatch[1],
     hash: hashMatch[1],
@@ -354,6 +355,138 @@ function isSibnetCandidate(hostname: string, sourceName?: string): boolean {
   return lowerHost.includes('sibnet.ru') || lowerSource.includes('sibnet')
 }
 
+function isLibriaCandidate(hostname: string, sourceName?: string): boolean {
+  const lowerHost = hostname.toLowerCase()
+  const lowerSource = sourceName?.toLowerCase() ?? ''
+  return (
+    LIBRIA_HOST_MARKERS.some((marker) => lowerHost.includes(marker)) ||
+    lowerSource.includes('libria') ||
+    lowerSource.includes('liberty')
+  )
+}
+
+interface LibriaPlayerjsEpisode {
+  id?: string
+  file?: string
+  title?: string
+}
+
+function parseQualityFileString(fileStr: string, referer: string): VideoStreamSource[] {
+  const streams: VideoStreamSource[] = []
+  const seen = new Set<string>()
+  const taggedRegex = /\[(\d+p?)\](https?:\/\/[^,\s"']+)/gi
+  let match: RegExpExecArray | null = taggedRegex.exec(fileStr)
+
+  while (match !== null) {
+    const qualityLabel = formatQualityLabel(match[1].replace(/p$/i, ''))
+    const rawUrl = match[2].trim()
+    if (rawUrl && !seen.has(rawUrl)) {
+      seen.add(rawUrl)
+      registerStreamHost(rawUrl, referer)
+      streams.push({
+        quality: qualityLabel,
+        url: rawUrl,
+        type: detectStreamType(rawUrl)
+      })
+    }
+    match = taggedRegex.exec(fileStr)
+  }
+
+  if (streams.length === 0) {
+    const trimmed = fileStr.trim()
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      registerStreamHost(trimmed, referer)
+      streams.push({
+        quality: 'auto',
+        url: trimmed,
+        type: detectStreamType(trimmed)
+      })
+    }
+  }
+
+  return sortStreamsByQuality(streams)
+}
+
+async function extractLibriaStreams(pageUrl: string): Promise<VideoExtractResult> {
+  const pageRes = await fetchWithTimeout(pageUrl, {
+    headers: {
+      'User-Agent': BROWSER_USER_AGENT
+    }
+  })
+
+  const finalUrl = pageRes.url || pageUrl
+  registerEmbedHost(finalUrl)
+
+  if (!pageRes.ok) {
+    return {
+      mode: 'embed',
+      streams: [],
+      embedUrl: finalUrl,
+      reason: `Libria вернул HTTP ${pageRes.status}`
+    }
+  }
+
+  const html = await pageRes.text()
+  const parsedUrl = new URL(finalUrl)
+  const epParam = parsedUrl.searchParams.get('ep')
+  const indexMatch = html.match(/const\s+episodeIndex\s*=\s*(-?\d+)/)
+  const targetEpId = epParam
+    ? `s${epParam}`
+    : indexMatch?.[1] && Number(indexMatch[1]) > 0
+      ? `s${indexMatch[1]}`
+      : null
+
+  const arrayMatch = html.match(/file:\s*(\[[\s\S]*?\])\s*\}\s*\)\s*;/)
+  if (arrayMatch?.[1]) {
+    try {
+      const episodes = JSON.parse(arrayMatch[1]) as LibriaPlayerjsEpisode[]
+      if (Array.isArray(episodes) && episodes.length > 0) {
+        const matched =
+          (targetEpId ? episodes.find((item) => item.id === targetEpId) : undefined) ?? episodes[0]
+        if (matched?.file) {
+          const streams = parseQualityFileString(matched.file, finalUrl)
+          if (streams.length > 0) {
+            return {
+              mode: 'direct',
+              streams,
+              embedUrl: finalUrl,
+              referer: finalUrl
+            }
+          }
+        }
+      }
+    } catch {
+      return {
+        mode: 'embed',
+        streams: [],
+        embedUrl: finalUrl,
+        reason: 'Не удалось разобрать плейлист Libria'
+      }
+    }
+  }
+
+  const singleFileMatch = html.match(/file:\s*["']([^"']+\.m3u8[^"']*)["']/)
+  if (singleFileMatch?.[1]) {
+    const unescaped = singleFileMatch[1].replace(/\\\//g, '/')
+    const streams = parseQualityFileString(unescaped, finalUrl)
+    if (streams.length > 0) {
+      return {
+        mode: 'direct',
+        streams,
+        embedUrl: finalUrl,
+        referer: finalUrl
+      }
+    }
+  }
+
+  return {
+    mode: 'embed',
+    streams: [],
+    embedUrl: finalUrl,
+    reason: 'Libria не вернул доступных потоков на странице плеера'
+  }
+}
+
 export async function extractEpisodeStreams(
   episodeUrl: string,
   sourceName?: string
@@ -375,6 +508,7 @@ export async function extractEpisodeStreams(
 
   const lowerPath = parsed.pathname.toLowerCase()
   if (lowerPath.endsWith('.m3u8')) {
+    registerStreamHost(normalizedUrl, `${parsed.origin}/`)
     return {
       mode: 'direct',
       streams: [{ quality: 'auto', url: normalizedUrl, type: 'hls' }],
@@ -383,6 +517,7 @@ export async function extractEpisodeStreams(
   }
 
   if (lowerPath.endsWith('.mp4')) {
+    registerStreamHost(normalizedUrl, `${parsed.origin}/`)
     return {
       mode: 'direct',
       streams: [{ quality: 'auto', url: normalizedUrl, type: 'mp4' }],
@@ -393,6 +528,10 @@ export async function extractEpisodeStreams(
   try {
     if (isKodikCandidate(parsed.hostname, sourceName)) {
       return await extractKodikStreams(normalizedUrl)
+    }
+
+    if (isLibriaCandidate(parsed.hostname, sourceName)) {
+      return await extractLibriaStreams(normalizedUrl)
     }
 
     if (isSibnetCandidate(parsed.hostname, sourceName)) {

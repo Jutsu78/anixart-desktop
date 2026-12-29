@@ -4,8 +4,29 @@ import { dirname, join } from 'path'
 import type {
   PlaybackSettings,
   ReleasePlaybackState,
-  SaveProgressPayload
+  SaveProgressPayload,
+  VideoFilters
 } from '@shared/types/player'
+
+const DEFAULT_VIDEO_FILTERS: VideoFilters = {
+  brightness: 100,
+  contrast: 100,
+  saturation: 100
+}
+
+function normalizeVideoFilters(raw?: Partial<VideoFilters>): VideoFilters {
+  const clamp = (val: unknown, fallback: number): number => {
+    if (typeof val !== 'number' || !Number.isFinite(val)) {
+      return fallback
+    }
+    return Math.max(50, Math.min(150, Math.round(val)))
+  }
+  return {
+    brightness: clamp(raw?.brightness, DEFAULT_VIDEO_FILTERS.brightness),
+    contrast: clamp(raw?.contrast, DEFAULT_VIDEO_FILTERS.contrast),
+    saturation: clamp(raw?.saturation, DEFAULT_VIDEO_FILTERS.saturation)
+  }
+}
 
 interface PlaybackStoreSchema {
   settings: PlaybackSettings
@@ -25,7 +46,10 @@ export const DEFAULT_PLAYBACK_SETTINGS: PlaybackSettings = {
   kodikQuality: 'high',
   aspectRatio: 'contain',
   playbackRate: 1,
-  volume: 1
+  volume: 1,
+  anime4kPreset: 'off',
+  anime4kTier: 'light',
+  videoFilters: { ...DEFAULT_VIDEO_FILTERS }
 }
 
 const WATCHED_THRESHOLD = 0.85
@@ -48,13 +72,17 @@ function loadStore(): PlaybackStoreSchema {
     cachedStore = {
       settings: {
         ...DEFAULT_PLAYBACK_SETTINGS,
-        ...(parsed.settings ?? {})
+        ...(parsed.settings ?? {}),
+        videoFilters: normalizeVideoFilters(parsed.settings?.videoFilters)
       },
       releases: parsed.releases && typeof parsed.releases === 'object' ? parsed.releases : {}
     }
   } catch {
     cachedStore = {
-      settings: { ...DEFAULT_PLAYBACK_SETTINGS },
+      settings: {
+        ...DEFAULT_PLAYBACK_SETTINGS,
+        videoFilters: { ...DEFAULT_VIDEO_FILTERS }
+      },
       releases: {}
     }
   }
@@ -77,17 +105,27 @@ function persistStore(store: PlaybackStoreSchema): void {
 }
 
 export function getPlaybackSettings(): PlaybackSettings {
-  return { ...loadStore().settings }
+  const current = loadStore().settings
+  return {
+    ...current,
+    videoFilters: { ...current.videoFilters }
+  }
 }
 
 export function updatePlaybackSettings(partial: Partial<PlaybackSettings>): PlaybackSettings {
   const store = loadStore()
   store.settings = {
     ...store.settings,
-    ...partial
+    ...partial,
+    videoFilters: partial.videoFilters
+      ? normalizeVideoFilters({ ...store.settings.videoFilters, ...partial.videoFilters })
+      : { ...store.settings.videoFilters }
   }
   persistStore(store)
-  return { ...store.settings }
+  return {
+    ...store.settings,
+    videoFilters: { ...store.settings.videoFilters }
+  }
 }
 
 export function getReleasePlaybackState(releaseId: number): ReleasePlaybackState {

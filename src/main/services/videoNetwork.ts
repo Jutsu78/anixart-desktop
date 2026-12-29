@@ -37,6 +37,11 @@ const KNOWN_STREAM_SUFFIXES: readonly { suffix: string; referer: string; origin:
     referer: 'https://kodikplayer.com/',
     origin: 'https://kodikplayer.com'
   },
+  {
+    suffix: 'cache.libria.fun',
+    referer: 'https://anixart.libria.fun/',
+    origin: 'https://anixart.libria.fun'
+  },
   { suffix: 'sibnet.ru', referer: 'https://video.sibnet.ru/', origin: 'https://video.sibnet.ru' }
 ]
 
@@ -692,14 +697,23 @@ export function setupNetworkInterceptors(): void {
         removeResponseHeaderCaseInsensitive(responseHeaders, 'access-control-allow-origin')
         removeResponseHeaderCaseInsensitive(responseHeaders, 'access-control-allow-methods')
         removeResponseHeaderCaseInsensitive(responseHeaders, 'access-control-allow-headers')
+        removeResponseHeaderCaseInsensitive(responseHeaders, 'access-control-expose-headers')
         responseHeaders['Access-Control-Allow-Origin'] = ['*']
         responseHeaders['Access-Control-Allow-Methods'] = ['GET, HEAD, OPTIONS']
         responseHeaders['Access-Control-Allow-Headers'] = ['*']
+        responseHeaders['Access-Control-Expose-Headers'] = [
+          'Content-Length, Content-Range, Accept-Ranges'
+        ]
       }
 
       if (embedMatch) {
         removeResponseHeaderCaseInsensitive(responseHeaders, 'x-frame-options')
         stripFrameAncestorsFromCsp(responseHeaders)
+      }
+
+      if (streamRule && details.method === 'OPTIONS' && details.statusCode >= 400) {
+        callback({ responseHeaders, statusLine: 'HTTP/1.1 204 No Content' })
+        return
       }
 
       callback({ responseHeaders })

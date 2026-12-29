@@ -24,6 +24,15 @@ export type PlayerMode = 'builtin' | 'web' | 'ask'
 export type QualityPriority = 'max' | 'min' | '360' | '480' | '720' | '1080'
 export type SkipMode = 'auto' | 'custom'
 export type AspectRatioMode = 'contain' | 'cover' | 'fill'
+export type Anime4KPreset =
+  'off' | 'clarity' | 'balance' | 'denoise' | 'clarity_plus' | 'balance_plus'
+export type Anime4KTier = 'light' | 'optimal' | 'maximum'
+
+export interface VideoFilters {
+  brightness: number
+  contrast: number
+  saturation: number
+}
 
 export interface PlaybackSettings {
   playerMode: PlayerMode
@@ -39,6 +48,9 @@ export interface PlaybackSettings {
   aspectRatio: AspectRatioMode
   playbackRate: number
   volume: number
+  anime4kPreset: Anime4KPreset
+  anime4kTier: Anime4KTier
+  videoFilters: VideoFilters
 }
 
 export interface LastWatchedEpisode {

@@ -38,6 +38,13 @@ export const FALLBACK_APP_SETTINGS: AppSettings = {
   continueFromLast: true,
   unverifiedSources: true,
   kodikQuality: 'high',
+  anime4kPreset: 'off',
+  anime4kTier: 'light',
+  videoFilters: {
+    brightness: 100,
+    contrast: 100,
+    saturation: 100
+  },
   downloadQuality: 'ask',
   downloadDir: '',
   imageCacheLimitMb: 5120,

@@ -103,6 +103,9 @@ function extractPlaybackPatch(partial: Partial<AppSettings>): Partial<PlaybackSe
   if (partial.continueFromLast !== undefined) patch.continueFromLast = partial.continueFromLast
   if (partial.unverifiedSources !== undefined) patch.unverifiedSources = partial.unverifiedSources
   if (partial.kodikQuality !== undefined) patch.kodikQuality = partial.kodikQuality
+  if (partial.anime4kPreset !== undefined) patch.anime4kPreset = partial.anime4kPreset
+  if (partial.anime4kTier !== undefined) patch.anime4kTier = partial.anime4kTier
+  if (partial.videoFilters !== undefined) patch.videoFilters = partial.videoFilters
   return patch
 }
 

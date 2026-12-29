@@ -6,6 +6,7 @@ import {
   Database,
   Download,
   ExternalLink,
+  Flame,
   FolderOpen,
   HardDrive,
   LayoutGrid,
@@ -18,6 +19,8 @@ import {
   PlayCircle,
   RefreshCw,
   ShieldCheck,
+  Sparkles,
+  ThumbsUp,
   Trash2,
   Upload
 } from 'lucide-react'
@@ -54,6 +57,12 @@ import {
   useToggleNotificationPref,
   useUpdateAppSettings
 } from '../hooks/useSettings'
+import {
+  ANIME4K_PRESET_OPTIONS,
+  ANIME4K_TIER_OPTIONS,
+  getAnime4KPresetOption,
+  getAnime4KTierOption
+} from '../utils/anime4kMeta'
 import { formatBytes } from '../utils/format'
 
 type SettingsCategoryId =
@@ -667,6 +676,101 @@ export function SettingsPage({
                           Низкое (360p–480p)
                         </option>
                       </select>
+                    </div>
+                  </div>
+                </section>
+
+                <section className="space-y-4 rounded-3xl border border-white/[0.08] bg-[#18181B] p-6">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h2 className="flex items-center gap-2 text-base font-semibold text-white">
+                        <Sparkles className="h-4 w-4 text-[#4CAF50]" />
+                        <span>Улучшение изображения (Anime4K)</span>
+                      </h2>
+                      <p className="mt-1 text-xs text-zinc-400">
+                        Параметры по умолчанию для встроенного плеера (клавиша U для быстрого
+                        переключения)
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div>
+                      <div className="text-xs font-medium text-zinc-300">Тип улучшения</div>
+                      <div className="mt-0.5 text-xs text-zinc-400">
+                        {getAnime4KPresetOption(settings.anime4kPreset).description}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {ANIME4K_PRESET_OPTIONS.map((option) => {
+                        const isSelected = settings.anime4kPreset === option.value
+                        const activeClass =
+                          option.accent === 'green'
+                            ? 'border-[#4CAF50]/50 bg-[#4CAF50]/20 text-[#DCFCE7]'
+                            : option.accent === 'warm'
+                              ? 'border-[#EF4444]/45 bg-[#7F1D1D]/50 text-[#FEE2E2]'
+                              : 'border-[#4A4259] bg-[#4A4259] text-white'
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            onClick={() => patchSettings({ anime4kPreset: option.value })}
+                            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-2xl border px-3 py-1.5 text-xs font-medium transition-colors ${
+                              isSelected
+                                ? activeClass
+                                : 'border-white/[0.08] bg-[#222226] text-zinc-300 hover:bg-[#2A2A30] hover:text-white'
+                            }`}
+                          >
+                            {option.badgeIcon === 'thumbs_up' && (
+                              <ThumbsUp className="h-3.5 w-3.5 text-[#4CAF50]" />
+                            )}
+                            {option.badgeIcon === 'flame' && (
+                              <Flame className="h-3.5 w-3.5 text-[#F97316]" />
+                            )}
+                            <span>{option.label}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 border-t border-white/[0.06] pt-3.5">
+                    <div>
+                      <div className="text-xs font-medium text-zinc-300">Режим обработки</div>
+                      <div className="mt-0.5 text-xs text-zinc-400">
+                        {getAnime4KTierOption(settings.anime4kTier).description}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {ANIME4K_TIER_OPTIONS.map((option) => {
+                        const isSelected = settings.anime4kTier === option.value
+                        const activeClass =
+                          option.accent === 'green'
+                            ? 'border-[#4CAF50]/50 bg-[#4CAF50]/20 text-[#DCFCE7]'
+                            : option.accent === 'warm'
+                              ? 'border-[#EF4444]/45 bg-[#7F1D1D]/50 text-[#FEE2E2]'
+                              : 'border-[#4A4259] bg-[#4A4259] text-white'
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            onClick={() => patchSettings({ anime4kTier: option.value })}
+                            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-2xl border px-3 py-1.5 text-xs font-medium transition-colors ${
+                              isSelected
+                                ? activeClass
+                                : 'border-white/[0.08] bg-[#222226] text-zinc-300 hover:bg-[#2A2A30] hover:text-white'
+                            }`}
+                          >
+                            {option.badgeIcon === 'thumbs_up' && (
+                              <ThumbsUp className="h-3.5 w-3.5 text-[#4CAF50]" />
+                            )}
+                            {option.badgeIcon === 'flame' && (
+                              <Flame className="h-3.5 w-3.5 text-[#F97316]" />
+                            )}
+                            <span>{option.label}</span>
+                          </button>
+                        )
+                      })}
                     </div>
                   </div>
                 </section>

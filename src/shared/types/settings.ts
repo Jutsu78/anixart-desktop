@@ -1,5 +1,12 @@
 import type { AnixartResponse } from './api'
-import type { PlayerMode, QualityPriority, SkipMode } from './player'
+import type {
+  Anime4KPreset,
+  Anime4KTier,
+  PlayerMode,
+  QualityPriority,
+  SkipMode,
+  VideoFilters
+} from './player'
 
 export type ThemeMode = 'dark' | 'light' | 'system'
 export type AppIconId = 'default' | 'classic' | 'dream' | 'frost'
@@ -43,6 +50,9 @@ export interface AppSettings {
   continueFromLast: boolean
   unverifiedSources: boolean
   kodikQuality: KodikQualityPref
+  anime4kPreset: Anime4KPreset
+  anime4kTier: Anime4KTier
+  videoFilters: VideoFilters
   downloadQuality: DownloadQualityPref
   downloadDir: string
   imageCacheLimitMb: number

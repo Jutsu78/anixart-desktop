@@ -1,7 +1,28 @@
 import { app } from 'electron'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'fs'
 import { dirname, join } from 'path'
+import type { VideoFilters } from '@shared/types/player'
 import type { AppSettings } from '@shared/types/settings'
+
+const DEFAULT_VIDEO_FILTERS: VideoFilters = {
+  brightness: 100,
+  contrast: 100,
+  saturation: 100
+}
+
+function normalizeVideoFilters(raw?: Partial<VideoFilters>): VideoFilters {
+  const clamp = (val: unknown, fallback: number): number => {
+    if (typeof val !== 'number' || !Number.isFinite(val)) {
+      return fallback
+    }
+    return Math.max(50, Math.min(150, Math.round(val)))
+  }
+  return {
+    brightness: clamp(raw?.brightness, DEFAULT_VIDEO_FILTERS.brightness),
+    contrast: clamp(raw?.contrast, DEFAULT_VIDEO_FILTERS.contrast),
+    saturation: clamp(raw?.saturation, DEFAULT_VIDEO_FILTERS.saturation)
+  }
+}
 
 let cachedSettings: AppSettings | null = null
 
@@ -36,6 +57,9 @@ export function createDefaultAppSettings(): AppSettings {
     continueFromLast: true,
     unverifiedSources: true,
     kodikQuality: 'high',
+    anime4kPreset: 'off',
+    anime4kTier: 'light',
+    videoFilters: { ...DEFAULT_VIDEO_FILTERS },
     downloadQuality: 'ask',
     downloadDir: defaultDownloadDir,
     imageCacheLimitMb: 5120,
@@ -62,6 +86,7 @@ function loadSettingsInternal(): AppSettings {
     cachedSettings = {
       ...defaults,
       ...parsed,
+      videoFilters: normalizeVideoFilters(parsed.videoFilters),
       downloadDir: parsed.downloadDir?.trim() ? parsed.downloadDir : defaults.downloadDir
     }
   } catch {
@@ -86,16 +111,26 @@ function persistSettings(next: AppSettings): void {
 }
 
 export function getAppSettings(): AppSettings {
-  return { ...loadSettingsInternal() }
+  const current = loadSettingsInternal()
+  return {
+    ...current,
+    videoFilters: { ...current.videoFilters }
+  }
 }
 
 export function updateAppSettings(partial: Partial<AppSettings>): AppSettings {
   const current = loadSettingsInternal()
   const next: AppSettings = {
     ...current,
-    ...partial
+    ...partial,
+    videoFilters: partial.videoFilters
+      ? normalizeVideoFilters({ ...current.videoFilters, ...partial.videoFilters })
+      : { ...current.videoFilters }
   }
   cachedSettings = next
   persistSettings(next)
-  return { ...next }
+  return {
+    ...next,
+    videoFilters: { ...next.videoFilters }
+  }
 }

@@ -20,6 +20,8 @@ import {
   Settings,
   SkipBack,
   SkipForward,
+  Sparkles,
+  SplitSquareHorizontal,
   Volume1,
   Volume2,
   VolumeX,
@@ -27,9 +29,12 @@ import {
 } from 'lucide-react'
 import type { Episode, EpisodeSource, EpisodeType } from '@shared/types/episode'
 import type {
+  Anime4KPreset,
+  Anime4KTier,
   AspectRatioMode,
   PlaybackSettings,
   QualityPriority,
+  VideoFilters,
   VideoStreamSource
 } from '@shared/types/player'
 import { useSetEpisodeWatched } from '../hooks/useBookmarks'
@@ -42,7 +47,20 @@ import {
   useToggleEpisodeWatched,
   useUpdatePlaybackSettings
 } from '../hooks/usePlayback'
+import {
+  createAnime4KController,
+  type Anime4KController,
+  type Anime4KStatus
+} from '../services/anime4kRenderer'
+import {
+  buildCssVideoFilter,
+  DEFAULT_VIDEO_FILTERS,
+  getAnime4KPresetOption,
+  getAnime4KTierOption,
+  isDefaultVideoFilters
+} from '../utils/anime4kMeta'
 import { formatPlayerTime } from '../utils/format'
+import { Anime4KPanel, type Anime4KPanelTab } from './Anime4KPanel'
 
 export interface VideoPlayerModalProps {
   releaseId: number
@@ -90,34 +108,44 @@ function parseQualityValue(label: string): number {
 
 function pickInitialStream(
   streams: VideoStreamSource[],
-  priority: QualityPriority
+  priority: QualityPriority,
+  sourceName: string,
+  kodikQuality: PlaybackSettings['kodikQuality']
 ): VideoStreamSource | null {
   if (streams.length === 0) {
     return null
   }
+
+  let candidates = streams
+  if (sourceName.toLowerCase().includes('kodik')) {
+    const maxCap = kodikQuality === 'low' ? 480 : kodikQuality === 'medium' ? 720 : Infinity
+    if (Number.isFinite(maxCap)) {
+      const capped = streams.filter((stream) => parseQualityValue(stream.quality) <= maxCap)
+      if (capped.length > 0) {
+        candidates = capped
+      }
+    }
+  }
+
   if (priority === 'max') {
-    return streams[streams.length - 1]
+    return candidates[candidates.length - 1]
   }
   if (priority === 'min') {
-    return streams[0]
+    return candidates[0]
   }
 
   const target = Number.parseInt(priority, 10)
-  const exact = streams.find((stream) => parseQualityValue(stream.quality) === target)
+  const exact = candidates.find((stream) => parseQualityValue(stream.quality) === target)
   if (exact) {
     return exact
   }
 
-  let best = streams[0]
-  let bestDiff = Math.abs(parseQualityValue(best.quality) - target)
-  for (const stream of streams) {
-    const diff = Math.abs(parseQualityValue(stream.quality) - target)
-    if (diff < bestDiff) {
-      best = stream
-      bestDiff = diff
-    }
+  const belowOrEqual = candidates.filter((stream) => parseQualityValue(stream.quality) <= target)
+  if (belowOrEqual.length > 0) {
+    return belowOrEqual[belowOrEqual.length - 1]
   }
-  return best
+
+  return candidates[0]
 }
 
 function getEpisodeTitle(episode: Episode): string {
@@ -160,11 +188,32 @@ export function VideoPlayerModal({
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [speedMenuOpen, setSpeedMenuOpen] = useState(false)
   const [qualityMenuOpen, setQualityMenuOpen] = useState(false)
+  const [anime4kMenuOpen, setAnime4kMenuOpen] = useState(false)
+  const [anime4kPanelTab, setAnime4kPanelTab] = useState<Anime4KPanelTab>('anime4k')
+  const [anime4kStatus, setAnime4kStatus] = useState<Anime4KStatus>({
+    backend: 'unavailable',
+    active: false
+  })
+  const [videoHasFrame, setVideoHasFrame] = useState(false)
+  const [draftFilters, setDraftFilters] = useState<VideoFilters | null>(null)
+  const [anime4kOsd, setAnime4kOsd] = useState<string | null>(null)
+  const [forceWebGl2Fallback, setForceWebGl2Fallback] = useState(false)
+  const [splitCompare, setSplitCompare] = useState(false)
+  const [splitPosition, setSplitPosition] = useState(50)
+  const [isDraggingSplit, setIsDraggingSplit] = useState(false)
 
   const containerRef = useRef<HTMLDivElement | null>(null)
   const videoRef = useRef<HTMLVideoElement | null>(null)
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const timelineRef = useRef<HTMLDivElement | null>(null)
   const hlsRef = useRef<Hls | null>(null)
+  const anime4kControllerRef = useRef<Anime4KController | null>(null)
+  const lastActivePresetRef = useRef<Exclude<Anime4KPreset, 'off'>>('balance')
+  const anime4kConfigRef = useRef<{ preset: Anime4KPreset; tier: Anime4KTier }>({
+    preset: 'off',
+    tier: 'light'
+  })
+  const osdTimerRef = useRef<number | null>(null)
   const hideTimerRef = useRef<number | null>(null)
   const clickTimerRef = useRef<number | null>(null)
   const isHoveringControlsRef = useRef(false)
@@ -226,8 +275,21 @@ export function VideoPlayerModal({
         return match
       }
     }
-    return pickInitialStream(streams, settings.qualityPriority)
-  }, [streams, selectedQualityUrl, settings.qualityPriority])
+    return pickInitialStream(streams, settings.qualityPriority, source.name, settings.kodikQuality)
+  }, [streams, selectedQualityUrl, settings.qualityPriority, source.name, settings.kodikQuality])
+
+  const maxSourceStream = streams.length > 0 ? streams[streams.length - 1] : null
+  const maxSourceQualityValue = maxSourceStream ? parseQualityValue(maxSourceStream.quality) : 0
+  const desiredQualityValue =
+    settings.qualityPriority === 'max'
+      ? 1080
+      : settings.qualityPriority === 'min'
+        ? 360
+        : Number.parseInt(settings.qualityPriority, 10)
+  const showSourceQualityCapHint =
+    Boolean(maxSourceStream) &&
+    maxSourceQualityValue > 0 &&
+    maxSourceQualityValue < desiredQualityValue
 
   const embedUrl = extractResult?.embedUrl || currentEpisode?.url || ''
   const useWebPlayer =
@@ -398,12 +460,20 @@ export function VideoPlayerModal({
         !settingsOpen &&
         !speedMenuOpen &&
         !qualityMenuOpen &&
+        !anime4kMenuOpen &&
         !isScrubbing
       ) {
         setControlsVisible(false)
       }
     }, 3000)
-  }, [episodesDrawerOpen, settingsOpen, speedMenuOpen, qualityMenuOpen, isScrubbing])
+  }, [
+    episodesDrawerOpen,
+    settingsOpen,
+    speedMenuOpen,
+    qualityMenuOpen,
+    anime4kMenuOpen,
+    isScrubbing
+  ])
 
   useEffect(() => {
     return () => {
@@ -413,12 +483,161 @@ export function VideoPlayerModal({
       if (clickTimerRef.current !== null) {
         window.clearTimeout(clickTimerRef.current)
       }
+      if (osdTimerRef.current !== null) {
+        window.clearTimeout(osdTimerRef.current)
+      }
     }
   }, [])
+
+  const anime4kEnabled = !useWebPlayer && settings.anime4kPreset !== 'off'
+  const isAnime4KActive = anime4kEnabled && anime4kStatus.active
+  const isSplitCompareActive = isAnime4KActive && splitCompare
+  const activeVideoFilters = draftFilters ?? settings.videoFilters
+  const videoCssFilter = useMemo(
+    () => buildCssVideoFilter(activeVideoFilters),
+    [activeVideoFilters]
+  )
+  const activePresetMeta = useMemo(
+    () => getAnime4KPresetOption(settings.anime4kPreset),
+    [settings.anime4kPreset]
+  )
+
+  const showAnime4KOsd = useCallback((message: string) => {
+    setAnime4kOsd(message)
+    if (osdTimerRef.current !== null) {
+      window.clearTimeout(osdTimerRef.current)
+    }
+    osdTimerRef.current = window.setTimeout(() => {
+      osdTimerRef.current = null
+      setAnime4kOsd(null)
+    }, 2200)
+  }, [])
+
+  useEffect(() => {
+    anime4kConfigRef.current = {
+      preset: settings.anime4kPreset,
+      tier: settings.anime4kTier
+    }
+    if (settings.anime4kPreset !== 'off') {
+      lastActivePresetRef.current = settings.anime4kPreset
+    }
+    anime4kControllerRef.current?.updateConfig(settings.anime4kPreset, settings.anime4kTier)
+  }, [settings.anime4kPreset, settings.anime4kTier])
+
+  useEffect(() => {
+    if (!anime4kEnabled) {
+      return
+    }
+    const video = videoRef.current
+    const canvas = canvasRef.current
+    if (!video || !canvas) {
+      return
+    }
+
+    let cancelled = false
+    let localController: Anime4KController | null = null
+
+    void createAnime4KController({
+      video,
+      canvas,
+      preset: anime4kConfigRef.current.preset,
+      tier: anime4kConfigRef.current.tier,
+      forceWebGl2: forceWebGl2Fallback,
+      onStatusChange: (nextStatus) => {
+        if (!cancelled) {
+          setAnime4kStatus(nextStatus)
+        }
+      },
+      onRequireWebGl2Fallback: () => {
+        if (!cancelled) {
+          setForceWebGl2Fallback(true)
+        }
+      }
+    }).then((controller) => {
+      if (cancelled) {
+        controller.destroy()
+        return
+      }
+      localController = controller
+      anime4kControllerRef.current = controller
+      controller.updateConfig(anime4kConfigRef.current.preset, anime4kConfigRef.current.tier)
+    })
+
+    return () => {
+      cancelled = true
+      if (localController) {
+        localController.destroy()
+        if (anime4kControllerRef.current === localController) {
+          anime4kControllerRef.current = null
+        }
+      }
+    }
+  }, [anime4kEnabled, currentPosition, forceWebGl2Fallback])
+
+  useEffect(() => {
+    if (!anime4kEnabled) {
+      return
+    }
+    const target = containerRef.current
+    if (!target) {
+      return
+    }
+    const handleResize = (): void => {
+      anime4kControllerRef.current?.resize()
+    }
+    const observer = new ResizeObserver(handleResize)
+    observer.observe(target)
+    window.addEventListener('resize', handleResize)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', handleResize)
+    }
+  }, [anime4kEnabled])
+
+  const handleSelectAnime4KPreset = useCallback(
+    (nextPreset: Anime4KPreset) => {
+      if (nextPreset === 'off') {
+        setAnime4kStatus((prev) => ({ ...prev, active: false }))
+        setSplitCompare(false)
+      } else {
+        lastActivePresetRef.current = nextPreset
+      }
+      updateSettings.mutate({ anime4kPreset: nextPreset })
+      resetHideTimer()
+    },
+    [updateSettings, resetHideTimer]
+  )
+
+  const handleSelectAnime4KTier = useCallback(
+    (nextTier: Anime4KTier) => {
+      updateSettings.mutate({ anime4kTier: nextTier })
+      resetHideTimer()
+    },
+    [updateSettings, resetHideTimer]
+  )
+
+  const toggleAnime4KHotkey = useCallback(() => {
+    if (useWebPlayer) {
+      return
+    }
+    if (settings.anime4kPreset !== 'off') {
+      lastActivePresetRef.current = settings.anime4kPreset
+      setAnime4kStatus((prev) => ({ ...prev, active: false }))
+      updateSettings.mutate({ anime4kPreset: 'off' })
+      showAnime4KOsd('Anime4K: Выкл')
+      return
+    }
+    const targetPreset = lastActivePresetRef.current
+    const presetMeta = getAnime4KPresetOption(targetPreset)
+    const tierMeta = getAnime4KTierOption(settings.anime4kTier)
+    updateSettings.mutate({ anime4kPreset: targetPreset })
+    showAnime4KOsd(`Anime4K: ${presetMeta.label} (${tierMeta.label})`)
+  }, [useWebPlayer, settings.anime4kPreset, settings.anime4kTier, updateSettings, showAnime4KOsd])
 
   useEffect(() => {
     const handleFsChange = (): void => {
       setIsFullscreen(Boolean(document.fullscreenElement))
+      anime4kControllerRef.current?.resize()
     }
     document.addEventListener('fullscreenchange', handleFsChange)
     return () => document.removeEventListener('fullscreenchange', handleFsChange)
@@ -459,7 +678,10 @@ export function VideoPlayerModal({
       setDuration(0)
       setBufferedEnd(0)
       setIsBuffering(true)
+      setVideoHasFrame(false)
+      setAnime4kStatus((prev) => ({ ...prev, active: false }))
       setEpisodesDrawerOpen(false)
+      setAnime4kMenuOpen(false)
       pendingSeekRef.current = null
       pendingAutoplayRef.current = true
       mediaErrorRecoveredRef.current = false
@@ -476,6 +698,7 @@ export function VideoPlayerModal({
     setSelectedQualityUrl(stream.url)
     setQualityMenuOpen(false)
     setIsBuffering(true)
+    setVideoHasFrame(false)
   }
 
   const activeStreamUrl = activeStream?.url ?? null
@@ -811,11 +1034,18 @@ export function VideoPlayerModal({
       }
 
       if (event.key === 'Escape') {
-        if (episodesDrawerOpen || settingsOpen || speedMenuOpen || qualityMenuOpen) {
+        if (
+          episodesDrawerOpen ||
+          settingsOpen ||
+          speedMenuOpen ||
+          qualityMenuOpen ||
+          anime4kMenuOpen
+        ) {
           setEpisodesDrawerOpen(false)
           setSettingsOpen(false)
           setSpeedMenuOpen(false)
           setQualityMenuOpen(false)
+          setAnime4kMenuOpen(false)
           return
         }
         if (document.fullscreenElement) {
@@ -850,6 +1080,9 @@ export function VideoPlayerModal({
       } else if (event.code === 'KeyS') {
         event.preventDefault()
         handleSkipAction()
+      } else if (event.code === 'KeyU') {
+        event.preventDefault()
+        toggleAnime4KHotkey()
       } else if (event.shiftKey && event.code === 'KeyN' && nextEpisode) {
         event.preventDefault()
         switchToEpisode(nextEpisode)
@@ -866,6 +1099,7 @@ export function VideoPlayerModal({
     settingsOpen,
     speedMenuOpen,
     qualityMenuOpen,
+    anime4kMenuOpen,
     handleClosePlayer,
     togglePlayPause,
     seekBy,
@@ -875,6 +1109,7 @@ export function VideoPlayerModal({
     toggleMute,
     toggleFullscreen,
     handleSkipAction,
+    toggleAnime4KHotkey,
     nextEpisode,
     prevEpisode,
     switchToEpisode
@@ -923,6 +1158,7 @@ export function VideoPlayerModal({
     setSpeedMenuOpen(false)
     setQualityMenuOpen(false)
     setSettingsOpen(false)
+    setAnime4kMenuOpen(false)
     if (clickTimerRef.current !== null) {
       window.clearTimeout(clickTimerRef.current)
       clickTimerRef.current = null
@@ -963,6 +1199,43 @@ export function VideoPlayerModal({
     return null
   }, [hoverTime, openingSegment, endingSegment])
 
+  const updateSplitFromClientX = useCallback((clientX: number) => {
+    const container = containerRef.current
+    if (!container) {
+      return
+    }
+    const rect = container.getBoundingClientRect()
+    if (rect.width <= 0) {
+      return
+    }
+    const pct = ((clientX - rect.left) / rect.width) * 100
+    setSplitPosition(Math.max(5, Math.min(95, pct)))
+  }, [])
+
+  const handleSplitPointerDown = (event: React.PointerEvent<HTMLDivElement>): void => {
+    event.stopPropagation()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    setIsDraggingSplit(true)
+    updateSplitFromClientX(event.clientX)
+  }
+
+  const handleSplitPointerMove = (event: React.PointerEvent<HTMLDivElement>): void => {
+    if (!isDraggingSplit) {
+      return
+    }
+    event.stopPropagation()
+    updateSplitFromClientX(event.clientX)
+  }
+
+  const handleSplitPointerUp = (event: React.PointerEvent<HTMLDivElement>): void => {
+    if (!isDraggingSplit) {
+      return
+    }
+    event.stopPropagation()
+    event.currentTarget.releasePointerCapture(event.pointerId)
+    setIsDraggingSplit(false)
+  }
+
   const effectiveControlsVisible =
     useWebPlayer ||
     !isPlaying ||
@@ -971,7 +1244,9 @@ export function VideoPlayerModal({
     settingsOpen ||
     speedMenuOpen ||
     qualityMenuOpen ||
-    isScrubbing
+    anime4kMenuOpen ||
+    isScrubbing ||
+    isDraggingSplit
 
   const episodeTitle = currentEpisode ? getEpisodeTitle(currentEpisode) : ''
 
@@ -1020,6 +1295,15 @@ export function VideoPlayerModal({
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                disabled
+                title="Доступно во встроенном плеере"
+                className="inline-flex h-9 cursor-not-allowed items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-3 text-xs font-semibold text-zinc-400 opacity-55"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Anime4K</span>
+              </button>
               <button
                 type="button"
                 disabled={!prevEpisode}
@@ -1127,8 +1411,13 @@ export function VideoPlayerModal({
         <div className="relative flex h-full w-full items-center justify-center overflow-hidden bg-black">
           <video
             ref={videoRef}
+            crossOrigin="anonymous"
             playsInline
             onClick={handleVideoClick}
+            onLoadedData={() => {
+              setVideoHasFrame(true)
+              anime4kControllerRef.current?.renderOnce()
+            }}
             onPlay={() => {
               setAutoNextSec(null)
               setIsPlaying(true)
@@ -1140,8 +1429,17 @@ export function VideoPlayerModal({
               setControlsVisible(true)
             }}
             onWaiting={() => setIsBuffering(true)}
-            onPlaying={() => setIsBuffering(false)}
-            onCanPlay={() => setIsBuffering(false)}
+            onPlaying={() => {
+              setIsBuffering(false)
+              setVideoHasFrame(true)
+            }}
+            onCanPlay={() => {
+              setIsBuffering(false)
+              setVideoHasFrame(true)
+            }}
+            onSeeked={() => {
+              anime4kControllerRef.current?.renderOnce()
+            }}
             onTimeUpdate={handleTimeUpdate}
             onEnded={() => {
               persistProgressNow(duration, duration)
@@ -1161,8 +1459,68 @@ export function VideoPlayerModal({
               )
               setForcedWebMode(true)
             }}
-            className={`h-full w-full ${ASPECT_RATIO_CLASSES[settings.aspectRatio]}`}
+            style={
+              (!isAnime4KActive || isSplitCompareActive) && videoCssFilter
+                ? { filter: videoCssFilter }
+                : undefined
+            }
+            className={`h-full w-full ${ASPECT_RATIO_CLASSES[settings.aspectRatio]} ${
+              isAnime4KActive && !isSplitCompareActive
+                ? 'pointer-events-none opacity-0'
+                : 'opacity-100'
+            }`}
           />
+
+          {anime4kEnabled && (
+            <canvas
+              key={`${currentPosition}-${forceWebGl2Fallback ? 'gl2' : 'gpu'}-anime4k`}
+              ref={canvasRef}
+              onClick={handleVideoClick}
+              style={{
+                ...(videoCssFilter ? { filter: videoCssFilter } : {}),
+                ...(isSplitCompareActive ? { clipPath: `inset(0 0 0 ${splitPosition}%)` } : {})
+              }}
+              className={`absolute inset-0 h-full w-full ${ASPECT_RATIO_CLASSES[settings.aspectRatio]} ${
+                isAnime4KActive ? 'opacity-100' : 'pointer-events-none opacity-0'
+              }`}
+            />
+          )}
+
+          {isSplitCompareActive && (
+            <div className="pointer-events-none absolute inset-0 z-[15]">
+              <div className="absolute top-20 left-6 rounded-full border border-white/15 bg-black/70 px-3 py-1 text-[11px] font-semibold text-zinc-200 backdrop-blur-md">
+                Оригинал
+              </div>
+              <div className="absolute top-20 right-6 rounded-full border border-[#4CAF50]/45 bg-black/70 px-3 py-1 text-[11px] font-semibold text-[#86EFAC] backdrop-blur-md">
+                Anime4K • {activePresetMeta.label}
+              </div>
+
+              <div
+                onPointerDown={handleSplitPointerDown}
+                onPointerMove={handleSplitPointerMove}
+                onPointerUp={handleSplitPointerUp}
+                onClick={(event) => event.stopPropagation()}
+                className="pointer-events-auto absolute inset-y-16 z-[15] flex w-7 -translate-x-1/2 cursor-ew-resize items-center justify-center"
+                style={{ left: `${splitPosition}%` }}
+              >
+                <div className="h-full w-0.5 bg-white/85 shadow-[0_0_10px_rgba(0,0,0,0.9)]" />
+                <div className="absolute top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/35 bg-[#141417]/90 text-white shadow-2xl backdrop-blur-md">
+                  <SplitSquareHorizontal className="h-4 w-4" />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {anime4kOsd && (
+            <div className="pointer-events-none absolute top-20 left-6 z-30 inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-[#141417]/90 px-3.5 py-2 text-xs font-semibold text-white shadow-2xl backdrop-blur-md">
+              <Sparkles
+                className={`h-3.5 w-3.5 ${
+                  settings.anime4kPreset !== 'off' ? 'text-[#4CAF50]' : 'text-zinc-400'
+                }`}
+              />
+              <span>{anime4kOsd}</span>
+            </div>
+          )}
 
           <div
             className={`pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/80 via-black/40 to-transparent transition-opacity duration-200 ${
@@ -1212,6 +1570,7 @@ export function VideoPlayerModal({
                 onClick={() => {
                   setEpisodesDrawerOpen((prev) => !prev)
                   setSettingsOpen(false)
+                  setAnime4kMenuOpen(false)
                 }}
                 title="Список серий"
                 className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/12 text-white backdrop-blur-md transition-colors hover:bg-white/22"
@@ -1223,6 +1582,7 @@ export function VideoPlayerModal({
                 onClick={() => {
                   setSettingsOpen((prev) => !prev)
                   setEpisodesDrawerOpen(false)
+                  setAnime4kMenuOpen(false)
                 }}
                 title="Настройки плеера"
                 className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/12 text-white backdrop-blur-md transition-colors hover:bg-white/22"
@@ -1448,6 +1808,7 @@ export function VideoPlayerModal({
                     onClick={() => {
                       setSpeedMenuOpen((prev) => !prev)
                       setQualityMenuOpen(false)
+                      setAnime4kMenuOpen(false)
                     }}
                     className="cursor-pointer rounded-full bg-white/12 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/22"
                   >
@@ -1480,6 +1841,7 @@ export function VideoPlayerModal({
                       onClick={() => {
                         setQualityMenuOpen((prev) => !prev)
                         setSpeedMenuOpen(false)
+                        setAnime4kMenuOpen(false)
                       }}
                       className="cursor-pointer rounded-full bg-white/12 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/22"
                     >
@@ -1487,7 +1849,7 @@ export function VideoPlayerModal({
                     </button>
 
                     {qualityMenuOpen && (
-                      <div className="absolute bottom-full left-0 mb-2 w-32 rounded-2xl border border-white/12 bg-[#141417]/95 p-1.5 shadow-2xl backdrop-blur-md">
+                      <div className="absolute bottom-full left-0 mb-2 w-44 rounded-2xl border border-white/12 bg-[#141417]/95 p-1.5 shadow-2xl backdrop-blur-md">
                         {[...streams].reverse().map((stream) => (
                           <button
                             key={stream.url}
@@ -1501,10 +1863,45 @@ export function VideoPlayerModal({
                             )}
                           </button>
                         ))}
+                        {showSourceQualityCapHint && maxSourceStream && (
+                          <div className="mt-1 border-t border-white/[0.08] px-2.5 pt-1.5 pb-1 text-[10px] leading-tight text-zinc-400">
+                            Макс. у источника: {maxSourceStream.quality}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
                 )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAnime4kMenuOpen((prev) => !prev)
+                    setSpeedMenuOpen(false)
+                    setQualityMenuOpen(false)
+                    setSettingsOpen(false)
+                    resetHideTimer()
+                  }}
+                  title="Улучшение изображения Anime4K и фильтры (клавиша U)"
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold backdrop-blur-md transition-colors ${
+                    settings.anime4kPreset !== 'off'
+                      ? 'border-[#4CAF50]/45 bg-[#4CAF50]/20 text-[#86EFAC] hover:bg-[#4CAF50]/30'
+                      : anime4kMenuOpen
+                        ? 'border-white/25 bg-white/20 text-white'
+                        : 'border-transparent bg-white/12 text-white hover:bg-white/22'
+                  }`}
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>
+                    {settings.anime4kPreset !== 'off'
+                      ? `Anime4K • ${activePresetMeta.label}`
+                      : 'Anime4K'}
+                  </span>
+                  {settings.anime4kPreset === 'off' &&
+                    !isDefaultVideoFilters(activeVideoFilters) && (
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#4CAF50]" aria-hidden="true" />
+                    )}
+                </button>
 
                 <div className="flex items-center gap-2 rounded-full bg-white/12 px-3 py-1.5 backdrop-blur-md">
                   <button
@@ -1561,6 +1958,41 @@ export function VideoPlayerModal({
               </div>
             </div>
           </footer>
+
+          {anime4kMenuOpen && (
+            <Anime4KPanel
+              preset={settings.anime4kPreset}
+              tier={settings.anime4kTier}
+              filters={activeVideoFilters}
+              status={anime4kStatus}
+              videoHasFrame={videoHasFrame}
+              activeTab={anime4kPanelTab}
+              splitCompare={splitCompare}
+              onToggleSplitCompare={() => {
+                setSplitCompare((prev) => !prev)
+                resetHideTimer()
+              }}
+              onTabChange={setAnime4kPanelTab}
+              onSelectPreset={handleSelectAnime4KPreset}
+              onSelectTier={handleSelectAnime4KTier}
+              onChangeFiltersDraft={setDraftFilters}
+              onCommitFilters={(nextFilters) => {
+                updateSettings.mutate({ videoFilters: nextFilters })
+                setDraftFilters(null)
+              }}
+              onResetFilters={() => {
+                setDraftFilters(null)
+                updateSettings.mutate({ videoFilters: { ...DEFAULT_VIDEO_FILTERS } })
+              }}
+              onClose={() => setAnime4kMenuOpen(false)}
+              onMouseEnter={() => {
+                isHoveringControlsRef.current = true
+              }}
+              onMouseLeave={() => {
+                isHoveringControlsRef.current = false
+              }}
+            />
+          )}
         </div>
       )}
 
