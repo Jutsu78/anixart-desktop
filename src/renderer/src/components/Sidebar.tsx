@@ -6,19 +6,22 @@ import {
   LogIn,
   LogOut,
   MoreVertical,
-  Play,
   Search,
   Settings,
   User,
   Users
 } from 'lucide-react'
 import type { AuthSessionState } from '@shared/types/auth'
+import type { AppIconId } from '@shared/types/settings'
+import { AppLogo } from './AppLogo'
 
-export type NavSection = 'home' | 'discover' | 'bookmarks' | 'search' | 'profile'
+export type NavSection = 'home' | 'discover' | 'bookmarks' | 'search' | 'settings' | 'profile'
 
 interface SidebarProps {
   activeSection: NavSection
   session: AuthSessionState | undefined
+  appIcon: AppIconId
+  compact: boolean
   onSelectSection: (section: NavSection) => void
   onOpenAuth: () => void
   onOpenEditProfile: () => void
@@ -36,12 +39,15 @@ const NAV_ITEMS: readonly NavItem[] = [
   { id: 'home', label: 'Главная', icon: Home },
   { id: 'discover', label: 'Обзор', icon: Compass },
   { id: 'bookmarks', label: 'Закладки', icon: Bookmark },
-  { id: 'search', label: 'Поиск', icon: Search }
+  { id: 'search', label: 'Поиск', icon: Search },
+  { id: 'settings', label: 'Настройки', icon: Settings }
 ]
 
 export function Sidebar({
   activeSection,
   session,
+  appIcon,
+  compact,
   onSelectSection,
   onOpenAuth,
   onOpenEditProfile,
@@ -59,18 +65,25 @@ export function Sidebar({
     profile?.badge?.image_small_url || profile?.badge?.image_url || profile?.badge?.url || null
 
   return (
-    <aside className="flex h-full w-56 shrink-0 flex-col border-r border-white/[0.08] bg-[#141417] px-3 py-4 select-none">
-      <div className="mb-6 flex items-center gap-3 px-2.5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#4A4259] text-white shadow-sm">
-          <Play className="h-4 w-4 fill-current" />
-        </div>
-        <div className="min-w-0">
-          <div className="text-base font-bold tracking-tight text-white">Anixart</div>
-          <div className="text-[11px] font-medium text-zinc-500">Desktop v11.3</div>
-        </div>
+    <aside
+      className={`flex h-full shrink-0 flex-col border-r border-white/[0.08] bg-[#141417] py-4 transition-[width] duration-200 select-none ${
+        compact ? 'w-[74px] items-center px-2' : 'w-56 px-3'
+      }`}
+    >
+      <div
+        className={`mb-6 flex items-center ${compact ? 'justify-center' : 'gap-3 px-2.5'}`}
+        title="Anixart Desktop"
+      >
+        <AppLogo iconId={appIcon} size="sm" />
+        {!compact && (
+          <div className="min-w-0">
+            <div className="text-base font-bold tracking-tight text-white">Anixart</div>
+            <div className="text-[11px] font-medium text-zinc-500">Desktop v11.3</div>
+          </div>
+        )}
       </div>
 
-      <nav className="flex flex-1 flex-col gap-1">
+      <nav className={`flex flex-1 flex-col gap-1 ${compact ? 'w-full items-center' : ''}`}>
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon
           const isActive = activeSection === item.id
@@ -79,28 +92,36 @@ export function Sidebar({
             <button
               key={item.id}
               type="button"
+              title={item.label}
+              aria-label={item.label}
               onClick={() => onSelectSection(item.id)}
-              className={`flex w-full cursor-pointer items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium transition-colors ${
+              className={`flex cursor-pointer items-center rounded-full transition-colors ${
+                compact
+                  ? 'h-11 w-11 justify-center'
+                  : 'w-full gap-3 px-3.5 py-2.5 text-sm font-medium'
+              } ${
                 isActive
                   ? 'bg-[#4A4259] text-white'
                   : 'text-zinc-400 hover:bg-[#222226] hover:text-zinc-100'
               }`}
             >
               <Icon className="h-[18px] w-[18px] shrink-0" />
-              <span className="truncate">{item.label}</span>
+              {!compact && <span className="truncate">{item.label}</span>}
             </button>
           )
         })}
       </nav>
 
-      <div className="relative mt-auto">
+      <div className={`relative mt-auto ${compact ? 'w-full' : ''}`}>
         {isAuthenticated ? (
           <div
             onContextMenu={(event) => {
               event.preventDefault()
               setMenuOpen((prev) => !prev)
             }}
-            className={`flex items-center gap-2.5 rounded-2xl border p-2.5 transition-colors ${
+            className={`flex items-center rounded-2xl border transition-colors ${
+              compact ? 'justify-center p-1.5' : 'gap-2.5 p-2.5'
+            } ${
               activeSection === 'profile'
                 ? 'border-[#4A4259] bg-[#4A4259]/20'
                 : 'border-white/[0.08] bg-[#18181B]'
@@ -108,11 +129,14 @@ export function Sidebar({
           >
             <button
               type="button"
+              title={displayName}
               onClick={() => {
                 setMenuOpen(false)
                 onSelectSection('profile')
               }}
-              className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
+              className={`flex cursor-pointer items-center text-left ${
+                compact ? 'justify-center' : 'min-w-0 flex-1 gap-2.5'
+              }`}
             >
               <div className="relative h-9 w-9 shrink-0">
                 <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-[#222226] text-zinc-400">
@@ -132,37 +156,45 @@ export function Sidebar({
                 <span className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full bg-[#4CAF50] ring-2 ring-[#18181B]" />
               </div>
 
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <span className="truncate text-xs font-semibold text-zinc-100">
-                    {displayName}
-                  </span>
-                  {badgeIcon && (
-                    <img
-                      src={badgeIcon}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                      className="h-3.5 w-3.5 shrink-0 object-contain"
-                    />
-                  )}
+              {!compact && (
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="truncate text-xs font-semibold text-zinc-100">
+                      {displayName}
+                    </span>
+                    {badgeIcon && (
+                      <img
+                        src={badgeIcon}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="h-3.5 w-3.5 shrink-0 object-contain"
+                      />
+                    )}
+                  </div>
+                  <div className="truncate text-[11px] text-zinc-400">В сети</div>
                 </div>
-                <div className="truncate text-[11px] text-zinc-400">В сети</div>
-              </div>
+              )}
             </button>
 
-            <button
-              type="button"
-              onClick={() => setMenuOpen((prev) => !prev)}
-              aria-label="Меню профиля"
-              className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-[#222226] hover:text-white"
-            >
-              <MoreVertical className="h-4 w-4" />
-            </button>
+            {!compact && (
+              <button
+                type="button"
+                onClick={() => setMenuOpen((prev) => !prev)}
+                aria-label="Меню профиля"
+                className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-[#222226] hover:text-white"
+              >
+                <MoreVertical className="h-4 w-4" />
+              </button>
+            )}
 
             {menuOpen && (
               <>
                 <div onClick={() => setMenuOpen(false)} className="fixed inset-0 z-20" />
-                <div className="absolute right-0 bottom-full left-0 z-30 mb-2 rounded-2xl border border-white/[0.1] bg-[#18181B] p-1.5 shadow-2xl">
+                <div
+                  className={`absolute bottom-full z-30 mb-2 rounded-2xl border border-white/[0.1] bg-[#18181B] p-1.5 shadow-2xl ${
+                    compact ? 'left-0 w-48' : 'right-0 left-0'
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => {
@@ -212,6 +244,16 @@ export function Sidebar({
               </>
             )}
           </div>
+        ) : compact ? (
+          <button
+            type="button"
+            title="Войти в аккаунт"
+            aria-label="Войти в аккаунт"
+            onClick={onOpenAuth}
+            className="mx-auto flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#EAEAEA] text-[#111113] transition-colors hover:bg-white"
+          >
+            <LogIn className="h-4 w-4" />
+          </button>
         ) : (
           <div className="rounded-2xl border border-white/[0.08] bg-[#18181B] p-3">
             <div className="text-xs font-medium text-zinc-200">Гостевой режим</div>

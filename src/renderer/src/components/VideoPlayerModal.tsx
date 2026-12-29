@@ -52,6 +52,7 @@ export interface VideoPlayerModalProps {
   source: EpisodeSource
   episodes: Episode[]
   initialEpisodePosition: number
+  initialPlayerModeOverride?: 'builtin' | 'web'
   onClose: () => void
 }
 
@@ -131,6 +132,7 @@ export function VideoPlayerModal({
   source,
   episodes,
   initialEpisodePosition,
+  initialPlayerModeOverride,
   onClose
 }: VideoPlayerModalProps): React.JSX.Element {
   const sortedEpisodes = useMemo(
@@ -140,7 +142,8 @@ export function VideoPlayerModal({
 
   const [currentPosition, setCurrentPosition] = useState<number>(initialEpisodePosition)
   const [selectedQualityUrl, setSelectedQualityUrl] = useState<string | null>(null)
-  const [forcedWebMode, setForcedWebMode] = useState(false)
+  const [forcedWebMode, setForcedWebMode] = useState(initialPlayerModeOverride === 'web')
+  const [autoNextSec, setAutoNextSec] = useState<number | null>(null)
   const [codecFallbackReason, setCodecFallbackReason] = useState<string | null>(null)
   const [controlsVisible, setControlsVisible] = useState(true)
   const [isFullscreen, setIsFullscreen] = useState(false)
@@ -228,7 +231,11 @@ export function VideoPlayerModal({
 
   const embedUrl = extractResult?.embedUrl || currentEpisode?.url || ''
   const useWebPlayer =
-    settings.playerMode === 'web' || forcedWebMode || extractResult?.mode === 'embed'
+    (initialPlayerModeOverride
+      ? initialPlayerModeOverride === 'web'
+      : settings.playerMode === 'web') ||
+    forcedWebMode ||
+    extractResult?.mode === 'embed'
 
   useEffect(() => {
     audioPropsRef.current = {
@@ -824,10 +831,10 @@ export function VideoPlayerModal({
         togglePlayPause()
       } else if (event.code === 'ArrowLeft') {
         event.preventDefault()
-        seekBy(-5)
+        seekBy(-(settings.seekStepSec || 10))
       } else if (event.code === 'ArrowRight') {
         event.preventDefault()
-        seekBy(5)
+        seekBy(settings.seekStepSec || 10)
       } else if (event.code === 'ArrowUp') {
         event.preventDefault()
         adjustVolume(settings.volume + 0.1)
@@ -862,6 +869,7 @@ export function VideoPlayerModal({
     handleClosePlayer,
     togglePlayPause,
     seekBy,
+    settings.seekStepSec,
     adjustVolume,
     settings.volume,
     toggleMute,
@@ -967,9 +975,25 @@ export function VideoPlayerModal({
 
   const episodeTitle = currentEpisode ? getEpisodeTitle(currentEpisode) : ''
 
+  useEffect(() => {
+    if (autoNextSec === null || !nextEpisode) {
+      return
+    }
+    const timer = window.setTimeout(() => {
+      if (autoNextSec <= 1) {
+        setAutoNextSec(null)
+        switchToEpisode(nextEpisode)
+      } else {
+        setAutoNextSec(autoNextSec - 1)
+      }
+    }, 1000)
+    return () => window.clearTimeout(timer)
+  }, [autoNextSec, nextEpisode, switchToEpisode])
+
   return (
     <div
       ref={containerRef}
+      data-player-overlay="true"
       onMouseMove={resetHideTimer}
       className={`fixed inset-0 z-50 flex flex-col bg-black text-white select-none ${
         !effectiveControlsVisible ? 'cursor-none' : ''
@@ -1106,6 +1130,7 @@ export function VideoPlayerModal({
             playsInline
             onClick={handleVideoClick}
             onPlay={() => {
+              setAutoNextSec(null)
               setIsPlaying(true)
               setIsBuffering(false)
               resetHideTimer()
@@ -1125,6 +1150,9 @@ export function VideoPlayerModal({
               }
               setIsPlaying(false)
               setControlsVisible(true)
+              if (settings.autoPlayNext && nextEpisode) {
+                setAutoNextSec(3)
+              }
             }}
             onError={() => {
               setIsBuffering(false)
@@ -1272,6 +1300,40 @@ export function VideoPlayerModal({
               </button>
             )}
           </div>
+
+          {autoNextSec !== null && nextEpisode && (
+            <div
+              onMouseEnter={() => {
+                isHoveringControlsRef.current = true
+              }}
+              onMouseLeave={() => {
+                isHoveringControlsRef.current = false
+              }}
+              className="absolute right-6 bottom-28 z-30 flex items-center gap-3 rounded-2xl border border-white/15 bg-black/85 px-4 py-3 text-xs text-white shadow-2xl backdrop-blur-md"
+            >
+              <div>
+                <div className="font-semibold">Следующая серия через {autoNextSec}с</div>
+                <div className="mt-0.5 text-zinc-400">{getEpisodeTitle(nextEpisode)}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setAutoNextSec(null)
+                  switchToEpisode(nextEpisode)
+                }}
+                className="cursor-pointer rounded-full bg-[#EAEAEA] px-3.5 py-1.5 font-semibold text-[#111113] hover:bg-white"
+              >
+                Смотреть
+              </button>
+              <button
+                type="button"
+                onClick={() => setAutoNextSec(null)}
+                className="cursor-pointer rounded-full border border-white/15 bg-white/10 px-3 py-1.5 font-medium text-zinc-200 hover:bg-white/20"
+              >
+                Отмена
+              </button>
+            </div>
+          )}
 
           {showSkipPill && (
             <div

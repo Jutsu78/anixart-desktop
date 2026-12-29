@@ -58,6 +58,17 @@ import type {
   ReleaseVideo,
   ReleaseVideosResponse
 } from './types/release'
+import type {
+  AppMetaInfo,
+  AppSettings,
+  CacheStats,
+  ExportBookmarksResult,
+  ImportBookmarksResult,
+  NotificationPreferenceResponse,
+  NotificationPrefKey,
+  StorageStats,
+  UpdateCheckResult
+} from './types/settings'
 
 export const IPC_CHANNELS = {
   AUTH_GET_SESSION: 'auth:getSession',
@@ -131,7 +142,21 @@ export const IPC_CHANNELS = {
   PROFILE_CHANGE_LOGIN: 'profile:changeLogin',
   PROFILE_CHANGE_PASSWORD: 'profile:changePassword',
   PROFILE_PICK_UPLOAD_AVATAR: 'profile:pickUploadAvatar',
-  PROFILE_DELETE_AVATAR: 'profile:deleteAvatar'
+  PROFILE_DELETE_AVATAR: 'profile:deleteAvatar',
+  SETTINGS_GET: 'settings:get',
+  SETTINGS_UPDATE: 'settings:update',
+  SETTINGS_GET_META: 'settings:getMeta',
+  SETTINGS_GET_NOTIFICATION_PREFS: 'settings:getNotificationPrefs',
+  SETTINGS_UPDATE_NOTIFICATION_PREFS: 'settings:updateNotificationPrefs',
+  SETTINGS_GET_CACHE_STATS: 'settings:getCacheStats',
+  SETTINGS_CLEAR_CACHE: 'settings:clearCache',
+  SETTINGS_CLEAR_WEB_CACHE: 'settings:clearWebCache',
+  SETTINGS_GET_STORAGE_STATS: 'settings:getStorageStats',
+  SETTINGS_PICK_DOWNLOAD_DIR: 'settings:pickDownloadDir',
+  SETTINGS_CLEAR_DOWNLOADS: 'settings:clearDownloads',
+  SETTINGS_EXPORT_BOOKMARKS: 'settings:exportBookmarks',
+  SETTINGS_IMPORT_BOOKMARKS: 'settings:importBookmarks',
+  SETTINGS_CHECK_UPDATES: 'settings:checkUpdates'
 } as const
 
 export interface AnixartApi {
@@ -323,4 +348,20 @@ export interface AnixartApi {
   ) => Promise<IpcResult<ChangePasswordResponse>>
   pickAndUploadAvatar: () => Promise<IpcResult<ProfilePreferenceResponse | null>>
   deleteAvatar: () => Promise<IpcResult<ProfilePreferenceResponse>>
+  getAppSettings: () => Promise<IpcResult<AppSettings>>
+  updateAppSettings: (partial: Partial<AppSettings>) => Promise<IpcResult<AppSettings>>
+  getAppMeta: () => Promise<IpcResult<AppMetaInfo>>
+  getNotificationPrefs: () => Promise<IpcResult<NotificationPreferenceResponse>>
+  updateNotificationPref: (
+    key: NotificationPrefKey
+  ) => Promise<IpcResult<NotificationPreferenceResponse>>
+  getCacheStats: () => Promise<IpcResult<CacheStats>>
+  clearCache: () => Promise<IpcResult<CacheStats>>
+  clearWebCache: () => Promise<IpcResult<{ ok: boolean }>>
+  getStorageStats: () => Promise<IpcResult<StorageStats>>
+  pickDownloadDir: () => Promise<IpcResult<AppSettings | null>>
+  clearDownloads: () => Promise<IpcResult<{ clearedBytes: number }>>
+  exportBookmarks: () => Promise<IpcResult<ExportBookmarksResult | null>>
+  importBookmarks: () => Promise<IpcResult<ImportBookmarksResult | null>>
+  checkUpdates: () => Promise<IpcResult<UpdateCheckResult>>
 }

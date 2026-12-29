@@ -12,6 +12,16 @@ const ANIXART_MEDIA_HOSTS = new Set([
   'mirror-s3.anixmirai.com'
 ])
 
+let mediaMirrorEnabled = true
+
+export function setMediaMirrorEnabled(enabled: boolean): void {
+  mediaMirrorEnabled = enabled
+}
+
+export function isMediaMirrorEnabled(): boolean {
+  return mediaMirrorEnabled
+}
+
 export function isAnixartMediaHost(hostname: string): boolean {
   return ANIXART_MEDIA_HOSTS.has(hostname)
 }
@@ -19,11 +29,13 @@ export function isAnixartMediaHost(hostname: string): boolean {
 export function rewriteToMirrorUrl(rawUrl: string): string | null {
   try {
     const parsed = new URL(rawUrl)
-    const mirrorHost = MIRROR_HOST_MAP[parsed.hostname]
-    if (mirrorHost) {
-      parsed.protocol = 'https:'
-      parsed.hostname = mirrorHost
-      return parsed.toString()
+    if (mediaMirrorEnabled) {
+      const mirrorHost = MIRROR_HOST_MAP[parsed.hostname]
+      if (mirrorHost) {
+        parsed.protocol = 'https:'
+        parsed.hostname = mirrorHost
+        return parsed.toString()
+      }
     }
     if (parsed.protocol === 'http:' && HTTPS_UPGRADE_HOSTS.has(parsed.hostname)) {
       parsed.protocol = 'https:'

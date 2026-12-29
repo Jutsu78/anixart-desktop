@@ -52,6 +52,7 @@ import type {
   ReleaseVideo,
   ReleaseVideosResponse
 } from '@shared/types/release'
+import type { NotificationPreferenceResponse, NotificationPrefKey } from '@shared/types/settings'
 import {
   ANIXART_ENDPOINTS,
   buildEndpointUrl,
@@ -385,6 +386,31 @@ export class AnixartClient {
     return this.request<ProfilePreferenceResponse>(ANIXART_ENDPOINTS.profilePreferenceMy, {
       method: 'GET',
       tokenOverride
+    })
+  }
+
+  getNotificationPreferences(): Promise<NotificationPreferenceResponse> {
+    return this.request<NotificationPreferenceResponse>(
+      ANIXART_ENDPOINTS.notificationPreferenceMy,
+      {
+        method: 'GET'
+      }
+    )
+  }
+
+  toggleNotificationPreference(key: NotificationPrefKey): Promise<AnixartResponse> {
+    const endpointByKey: Record<NotificationPrefKey, string> = {
+      episode: ANIXART_ENDPOINTS.notificationEpisodeEdit,
+      firstEpisode: ANIXART_ENDPOINTS.notificationFirstEpisodeEdit,
+      relatedRelease: ANIXART_ENDPOINTS.notificationRelatedReleaseEdit,
+      comment: ANIXART_ENDPOINTS.notificationCommentEdit,
+      article: ANIXART_ENDPOINTS.notificationArticleEdit,
+      myArticleComment: ANIXART_ENDPOINTS.notificationMyArticleCommentEdit,
+      myCollectionComment: ANIXART_ENDPOINTS.notificationMyCollectionCommentEdit,
+      reportProcess: ANIXART_ENDPOINTS.notificationReportProcessEdit
+    }
+    return this.request<AnixartResponse>(endpointByKey[key], {
+      method: 'GET'
     })
   }
 

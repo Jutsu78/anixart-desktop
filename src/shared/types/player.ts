@@ -20,7 +20,7 @@ export type VideoExtractResult =
       reason?: string
     }
 
-export type PlayerMode = 'builtin' | 'web'
+export type PlayerMode = 'builtin' | 'web' | 'ask'
 export type QualityPriority = 'max' | 'min' | '360' | '480' | '720' | '1080'
 export type SkipMode = 'auto' | 'custom'
 export type AspectRatioMode = 'contain' | 'cover' | 'fill'
@@ -31,7 +31,11 @@ export interface PlaybackSettings {
   skipMode: SkipMode
   customSkipSec: number
   autoSkipSegments: boolean
+  seekStepSec: 5 | 10 | 15 | 30
+  autoPlayNext: boolean
   continueFromLast: boolean
+  unverifiedSources: boolean
+  kodikQuality: 'high' | 'medium' | 'low'
   aspectRatio: AspectRatioMode
   playbackRate: number
   volume: number

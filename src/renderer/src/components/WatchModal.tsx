@@ -16,7 +16,12 @@ import {
 } from 'lucide-react'
 import type { Episode, EpisodeSource, EpisodeType } from '@shared/types/episode'
 import { useSetEpisodeWatched } from '../hooks/useBookmarks'
-import { useReleasePlaybackState, useToggleEpisodeWatched } from '../hooks/usePlayback'
+import {
+  FALLBACK_PLAYBACK_SETTINGS,
+  usePlaybackSettings,
+  useReleasePlaybackState,
+  useToggleEpisodeWatched
+} from '../hooks/usePlayback'
 import { useEpisodes, useEpisodeSources, useEpisodeTypes } from '../hooks/useRelease'
 import { formatPlayerTime, formatViewsShort, pluralize } from '../utils/format'
 import { VideoPlayerModal } from './VideoPlayerModal'
@@ -138,7 +143,11 @@ function WatchModalContent({
   const [episodeSortAsc, setEpisodeSortAsc] = useState(true)
   const [episodeSearch, setEpisodeSearch] = useState('')
   const [playingPosition, setPlayingPosition] = useState<number | null>(null)
+  const [pendingAskPosition, setPendingAskPosition] = useState<number | null>(null)
+  const [playerModeChoice, setPlayerModeChoice] = useState<'builtin' | 'web' | undefined>(undefined)
 
+  const playbackSettingsQuery = usePlaybackSettings()
+  const playerModePref = (playbackSettingsQuery.data ?? FALLBACK_PLAYBACK_SETTINGS).playerMode
   const playbackStateQuery = useReleasePlaybackState(releaseId)
   const toggleWatched = useToggleEpisodeWatched()
   const setServerWatched = useSetEpisodeWatched()
@@ -268,7 +277,11 @@ function WatchModalContent({
         source={activeSource}
         episodes={allEpisodes}
         initialEpisodePosition={playingPosition}
-        onClose={() => setPlayingPosition(null)}
+        initialPlayerModeOverride={playerModeChoice}
+        onClose={() => {
+          setPlayingPosition(null)
+          setPlayerModeChoice(undefined)
+        }}
       />
     )
   }
@@ -494,7 +507,14 @@ function WatchModalContent({
                       >
                         <button
                           type="button"
-                          onClick={() => setPlayingPosition(episode.position)}
+                          onClick={() => {
+                            if (playerModePref === 'ask') {
+                              setPendingAskPosition(episode.position)
+                            } else {
+                              setPlayerModeChoice(undefined)
+                              setPlayingPosition(episode.position)
+                            }
+                          }}
                           className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
                         >
                           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#222226] text-zinc-300 group-hover:bg-[#4A4259] group-hover:text-white">
@@ -557,6 +577,47 @@ function WatchModalContent({
                   })}
                 </div>
               )}
+            </div>
+          </div>
+        )}
+
+        {pendingAskPosition !== null && (
+          <div
+            onClick={() => setPendingAskPosition(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+          >
+            <div
+              onClick={(event) => event.stopPropagation()}
+              className="w-full max-w-xs rounded-3xl border border-white/[0.1] bg-[#18181B] p-5 shadow-2xl"
+            >
+              <h3 className="text-sm font-semibold text-white">Выберите видеоплеер</h3>
+              <p className="mt-1 text-xs text-zinc-400">Как открыть выбранную серию?</p>
+              <div className="mt-4 flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const pos = pendingAskPosition
+                    setPendingAskPosition(null)
+                    setPlayerModeChoice('builtin')
+                    setPlayingPosition(pos)
+                  }}
+                  className="w-full cursor-pointer rounded-full bg-[#EAEAEA] px-4 py-2.5 text-xs font-semibold text-[#111113] hover:bg-white"
+                >
+                  Встроенный плеер
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const pos = pendingAskPosition
+                    setPendingAskPosition(null)
+                    setPlayerModeChoice('web')
+                    setPlayingPosition(pos)
+                  }}
+                  className="w-full cursor-pointer rounded-full border border-white/[0.1] bg-[#222226] px-4 py-2.5 text-xs font-medium text-zinc-100 hover:bg-[#2B2B31]"
+                >
+                  Веб-плеер (с AdBlock)
+                </button>
+              </div>
             </div>
           </div>
         )}

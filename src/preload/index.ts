@@ -6,6 +6,7 @@ import type { CollectionSort, CreateCollectionPayload } from '@shared/types/disc
 import type { PlaybackSettings, SaveProgressPayload } from '@shared/types/player'
 import type { PrivacyField, PrivacyLevel, ProfileSocialEditPayload } from '@shared/types/profile'
 import type { ReleaseCommentSort, ReleaseFilterRequest } from '@shared/types/release'
+import type { AppSettings, NotificationPrefKey } from '@shared/types/settings'
 
 const anixart: AnixartApi = {
   getSession: () => ipcRenderer.invoke(IPC_CHANNELS.AUTH_GET_SESSION),
@@ -145,7 +146,23 @@ const anixart: AnixartApi = {
   changePassword: (currentPassword: string, newPassword: string) =>
     ipcRenderer.invoke(IPC_CHANNELS.PROFILE_CHANGE_PASSWORD, currentPassword, newPassword),
   pickAndUploadAvatar: () => ipcRenderer.invoke(IPC_CHANNELS.PROFILE_PICK_UPLOAD_AVATAR),
-  deleteAvatar: () => ipcRenderer.invoke(IPC_CHANNELS.PROFILE_DELETE_AVATAR)
+  deleteAvatar: () => ipcRenderer.invoke(IPC_CHANNELS.PROFILE_DELETE_AVATAR),
+  getAppSettings: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET),
+  updateAppSettings: (partial: Partial<AppSettings>) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_UPDATE, partial),
+  getAppMeta: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET_META),
+  getNotificationPrefs: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET_NOTIFICATION_PREFS),
+  updateNotificationPref: (key: NotificationPrefKey) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_UPDATE_NOTIFICATION_PREFS, key),
+  getCacheStats: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET_CACHE_STATS),
+  clearCache: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_CLEAR_CACHE),
+  clearWebCache: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_CLEAR_WEB_CACHE),
+  getStorageStats: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET_STORAGE_STATS),
+  pickDownloadDir: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_PICK_DOWNLOAD_DIR),
+  clearDownloads: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_CLEAR_DOWNLOADS),
+  exportBookmarks: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_EXPORT_BOOKMARKS),
+  importBookmarks: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_IMPORT_BOOKMARKS),
+  checkUpdates: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_CHECK_UPDATES)
 }
 
 if (process.contextIsolated) {

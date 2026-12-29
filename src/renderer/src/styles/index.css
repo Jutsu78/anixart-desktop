@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @theme {
   --color-bg-base: #0e0e10;
@@ -28,6 +28,169 @@
   --anix-status-completed: #6366f1;
   --anix-status-hold: #f59e0b;
   --anix-status-dropped: #ef4444;
+}
+
+html[data-theme='dark'][data-amoled='true'] {
+  --anix-bg-base: #000000;
+  --anix-bg-surface: #0d0d0f;
+  --anix-bg-elevated: #17171b;
+}
+
+html[data-theme='dark'][data-amoled='true'] .bg-\[\#0E0E10\],
+html[data-theme='dark'][data-amoled='true'] .bg-\[\#0E0E10\]\/95,
+html[data-theme='dark'][data-amoled='true'] .bg-\[\#141417\] {
+  background-color: #000000 !important;
+}
+
+html[data-theme='dark'][data-amoled='true'] .bg-\[\#18181B\],
+html[data-theme='dark'][data-amoled='true'] .bg-\[\#18181B\]\/90,
+html[data-theme='dark'][data-amoled='true'] .bg-\[\#18181B\]\/85,
+html[data-theme='dark'][data-amoled='true'] .bg-\[\#18181B\]\/95 {
+  background-color: #0d0d0f !important;
+}
+
+html[data-theme='dark'][data-amoled='true'] .bg-\[\#222226\] {
+  background-color: #17171b !important;
+}
+
+html[data-theme='light'] {
+  color-scheme: light;
+  --anix-bg-base: #f6f6f8;
+  --anix-bg-surface: #ffffff;
+  --anix-bg-elevated: #ececf1;
+  --anix-border-subtle: rgba(20, 20, 24, 0.1);
+}
+
+html[data-theme='light'] body,
+html[data-theme='light'] #root {
+  background-color: #f6f6f8;
+  color: #141418;
+}
+
+html[data-theme='light'] :not([data-player-overlay='true']) .bg-\[\#0E0E10\],
+html[data-theme='light'] :not([data-player-overlay='true']) .bg-\[\#0E0E10\]\/95 {
+  background-color: #f6f6f8 !important;
+}
+
+html[data-theme='light'] :not([data-player-overlay='true']) .bg-\[\#141417\],
+html[data-theme='light'] :not([data-player-overlay='true']) .bg-\[\#141417\]\/98 {
+  background-color: #efeff4 !important;
+}
+
+html[data-theme='light'] :not([data-player-overlay='true']) .bg-\[\#18181B\],
+html[data-theme='light'] :not([data-player-overlay='true']) .bg-\[\#18181B\]\/90,
+html[data-theme='light'] :not([data-player-overlay='true']) .bg-\[\#18181B\]\/85,
+html[data-theme='light'] :not([data-player-overlay='true']) .bg-\[\#18181B\]\/95,
+html[data-theme='light'] :not([data-player-overlay='true']) .bg-\[\#18181B\]\/70,
+html[data-theme='light'] :not([data-player-overlay='true']) .bg-\[\#18181B\]\/60 {
+  background-color: #ffffff !important;
+}
+
+html[data-theme='light'] :not([data-player-overlay='true']) .bg-\[\#222226\],
+html[data-theme='light'] :not([data-player-overlay='true']) .bg-\[\#222226\]\/70,
+html[data-theme='light'] :not([data-player-overlay='true']) .bg-\[\#222226\]\/65,
+html[data-theme='light'] :not([data-player-overlay='true']) .bg-\[\#222226\]\/55,
+html[data-theme='light'] :not([data-player-overlay='true']) .bg-\[\#222226\]\/50,
+html[data-theme='light'] :not([data-player-overlay='true']) .bg-\[\#28282E\],
+html[data-theme='light'] :not([data-player-overlay='true']) .bg-\[\#2B2B31\],
+html[data-theme='light'] :not([data-player-overlay='true']) .bg-\[\#1E1E23\] {
+  background-color: #ececf1 !important;
+}
+
+html[data-theme='light'] :not([data-player-overlay='true']) .hover\:bg-\[\#222226\]:hover,
+html[data-theme='light'] :not([data-player-overlay='true']) .hover\:bg-\[\#2B2B31\]:hover,
+html[data-theme='light'] :not([data-player-overlay='true']) .hover\:bg-\[\#2A2A30\]:hover {
+  background-color: #e4e4ec !important;
+}
+
+html[data-theme='light'] :not([data-player-overlay='true']) .border-white\/\[0\.08\],
+html[data-theme='light'] :not([data-player-overlay='true']) .border-white\/\[0\.06\],
+html[data-theme='light'] :not([data-player-overlay='true']) .border-white\/\[0\.1\],
+html[data-theme='light'] :not([data-player-overlay='true']) .border-white\/\[0\.12\],
+html[data-theme='light'] :not([data-player-overlay='true']) .border-white\/10,
+html[data-theme='light'] :not([data-player-overlay='true']) .border-white\/20 {
+  border-color: rgba(20, 20, 24, 0.11) !important;
+}
+
+html[data-theme='light']
+  :not([data-player-overlay='true'])
+  .divide-white\/\[0\.06\]
+  > :not(:last-child),
+html[data-theme='light']
+  :not([data-player-overlay='true'])
+  .divide-white\/\[0\.08\]
+  > :not(:last-child) {
+  border-color: rgba(20, 20, 24, 0.08) !important;
+}
+
+html[data-theme='light']
+  :not([data-player-overlay='true']):not([data-dark-surface='true'])
+  .text-white:not(.bg-\[\#4A4259\]):not(.bg-red-500):not(.bg-\[\#E54D62\]):not(
+    [data-dark-surface='true'] *
+  ) {
+  color: #141418 !important;
+}
+
+html[data-theme='light']
+  :not([data-player-overlay='true']):not([data-dark-surface='true'])
+  .text-zinc-100:not([data-dark-surface='true'] *) {
+  color: #18181f !important;
+}
+
+html[data-theme='light']
+  :not([data-player-overlay='true']):not([data-dark-surface='true'])
+  .text-zinc-200:not([data-dark-surface='true'] *) {
+  color: #2c2c36 !important;
+}
+
+html[data-theme='light']
+  :not([data-player-overlay='true']):not([data-dark-surface='true'])
+  .text-zinc-300:not([data-dark-surface='true'] *) {
+  color: #464652 !important;
+}
+
+html[data-theme='light']
+  :not([data-player-overlay='true']):not([data-dark-surface='true'])
+  .text-zinc-400:not([data-dark-surface='true'] *) {
+  color: #5d5d6b !important;
+}
+
+html[data-theme='light']
+  :not([data-player-overlay='true']):not([data-dark-surface='true'])
+  .text-zinc-500:not([data-dark-surface='true'] *) {
+  color: #727282 !important;
+}
+
+html[data-theme='light'] :not([data-player-overlay='true']) .bg-\[\#EAEAEA\] {
+  background-color: #18181b !important;
+  color: #ffffff !important;
+}
+
+html[data-theme='light'] :not([data-player-overlay='true']) .bg-\[\#EAEAEA\] * {
+  color: #ffffff !important;
+}
+
+html[data-theme='light'] :not([data-player-overlay='true']) .bg-\[\#4A4259\],
+html[data-theme='light'] :not([data-player-overlay='true']) .bg-\[\#4A4259\] * {
+  color: #ffffff !important;
+}
+
+html[data-theme='light'] * {
+  scrollbar-color: rgba(20, 20, 24, 0.22) transparent;
+}
+
+html[data-theme='light'] *::-webkit-scrollbar-thumb {
+  background-color: rgba(20, 20, 24, 0.22);
+}
+
+html[data-reduced-motion='true'] *,
+html[data-reduced-motion='true'] *::before,
+html[data-reduced-motion='true'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 html,

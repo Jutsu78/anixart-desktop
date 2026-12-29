@@ -168,6 +168,102 @@ export function ReleaseCard({ release, onSelect }: ReleaseCardProps): React.JSX.
   )
 }
 
+export function ReleaseGridCard({ release, onSelect }: ReleaseCardProps): React.JSX.Element {
+  const [imageLoaded, setImageLoaded] = useState(false)
+  const [imageError, setImageError] = useState(false)
+
+  const handleImageRef = useCallback((node: HTMLImageElement | null) => {
+    if (node && node.complete && node.naturalWidth > 0) {
+      setImageLoaded(true)
+    }
+  }, [])
+
+  const title = release.title_ru?.trim() || release.title_original?.trim() || 'Без названия'
+  const episodesText = formatEpisodesLabel(release)
+  const showRating = release.status?.id !== 3 && release.grade != null && release.grade > 0
+  const bookmark = getBookmarkStyle(release.profile_list_status)
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(release)}
+      className="group flex w-full cursor-pointer flex-col text-left focus:outline-none"
+    >
+      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#222226]">
+        {!imageLoaded && !imageError && release.image && (
+          <div className="absolute inset-0 animate-pulse bg-[#28282E]" />
+        )}
+
+        {release.image && !imageError ? (
+          <img
+            key={release.image}
+            ref={handleImageRef}
+            src={release.image}
+            alt={title}
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onLoad={() => setImageLoaded(true)}
+            onError={() => setImageError(true)}
+            className={`h-full w-full object-cover transition-all duration-200 group-hover:scale-105 ${
+              imageLoaded ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center text-zinc-600">
+            <Film className="h-7 w-7" />
+          </div>
+        )}
+
+        {showRating && release.grade != null && (
+          <span
+            data-dark-surface="true"
+            className="absolute top-2 right-2 inline-flex items-center gap-0.5 rounded-full bg-black/75 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm"
+          >
+            {release.grade.toFixed(1)}
+            <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
+          </span>
+        )}
+
+        {release.is_favorite && (
+          <span
+            data-dark-surface="true"
+            className="absolute top-2 left-2 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 backdrop-blur-sm"
+          >
+            <Bookmark className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
+          </span>
+        )}
+
+        {bookmark && (
+          <span
+            data-dark-surface="true"
+            className="absolute inset-x-2 bottom-2 truncate rounded-full px-2.5 py-0.5 text-center text-[10px] leading-tight font-semibold shadow-md"
+            style={{ backgroundColor: bookmark.color, color: bookmark.textColor }}
+            title={bookmark.label}
+          >
+            {bookmark.badgeLabel}
+          </span>
+        )}
+      </div>
+
+      <h3 className="mt-2 line-clamp-2 text-xs leading-snug font-semibold text-zinc-100 group-hover:text-white">
+        {title}
+      </h3>
+      <div className="mt-0.5 truncate text-[11px] text-zinc-400">{episodesText}</div>
+    </button>
+  )
+}
+
+export function ReleaseGridCardSkeleton(): React.JSX.Element {
+  return (
+    <div className="flex flex-col">
+      <div className="aspect-[2/3] w-full animate-pulse rounded-2xl border border-white/[0.08] bg-[#18181B]" />
+      <div className="mt-2 h-3.5 w-4/5 animate-pulse rounded bg-[#222226]" />
+      <div className="mt-1 h-3 w-1/2 animate-pulse rounded bg-[#222226]" />
+    </div>
+  )
+}
+
 export function ReleaseCardSkeleton(): React.JSX.Element {
   return (
     <div className="flex gap-3.5 rounded-2xl border border-white/[0.08] bg-[#18181B] p-3">

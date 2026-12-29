@@ -149,11 +149,27 @@ export function toCalendarDayKey(timestampMs: number): string {
   return `${year}-${month}-${day}`
 }
 
-export function formatWatchedDuration(totalMinutes: number): string {
+export function formatWatchedDuration(
+  totalMinutes: number,
+  format: 'days_hours' | 'hours' | 'minutes' = 'days_hours'
+): string {
   const safe = Math.max(0, Math.round(totalMinutes))
   if (safe === 0) {
     return '0 мин'
   }
+
+  if (format === 'minutes') {
+    return `~ ${safe.toLocaleString('ru-RU')} мин`
+  }
+
+  if (format === 'hours') {
+    const totalHours = Math.round(safe / 60)
+    if (totalHours === 0) {
+      return `~ ${safe} мин`
+    }
+    return `~ ${pluralize(totalHours, 'час', 'часа', 'часов')}`
+  }
+
   const days = Math.floor(safe / 1440)
   const hours = Math.floor((safe % 1440) / 60)
   const minutes = safe % 60
@@ -173,6 +189,22 @@ export function formatWatchedDuration(totalMinutes: number): string {
   }
 
   return `~ ${minutes} мин`
+}
+
+export function formatBytes(bytes: number): string {
+  const safe = Math.max(0, Number.isFinite(bytes) ? bytes : 0)
+  if (safe < 1024) {
+    return `${Math.round(safe)} Б`
+  }
+  const units = ['КБ', 'МБ', 'ГБ', 'ТБ']
+  let value = safe / 1024
+  let unitIdx = 0
+  while (value >= 1024 && unitIdx < units.length - 1) {
+    value /= 1024
+    unitIdx += 1
+  }
+  const formatted = value >= 100 ? Math.round(value).toString() : value.toFixed(1).replace('.', ',')
+  return `${formatted} ${units[unitIdx]}`
 }
 
 export function formatHistoryTime(timestampSeconds: number): string {

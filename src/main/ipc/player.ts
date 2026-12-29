@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron'
 import { IPC_CHANNELS } from '@shared/ipc'
 import type { PlaybackSettings, SaveProgressPayload } from '@shared/types/player'
+import type { AppSettings } from '@shared/types/settings'
 import {
   getAllPlaybackStates,
   getPlaybackSettings,
@@ -9,6 +10,7 @@ import {
   toggleEpisodeWatched,
   updatePlaybackSettings
 } from '../services/playbackStore'
+import { updateAppSettings } from '../services/settingsStore'
 import { extractEpisodeStreams } from '../services/videoExtractor'
 import { executeIpc } from './utils'
 
@@ -42,6 +44,32 @@ export function registerPlayerHandlers(): void {
   ipcMain.handle(
     IPC_CHANNELS.PLAYBACK_UPDATE_SETTINGS,
     (_event, partialSettings: Partial<PlaybackSettings>) =>
-      executeIpc(async () => updatePlaybackSettings(partialSettings))
+      executeIpc(async () => {
+        const updated = updatePlaybackSettings(partialSettings)
+        const appPatch: Partial<AppSettings> = {}
+        if (partialSettings.playerMode !== undefined)
+          appPatch.playerMode = partialSettings.playerMode
+        if (partialSettings.qualityPriority !== undefined)
+          appPatch.qualityPriority = partialSettings.qualityPriority
+        if (partialSettings.skipMode !== undefined) appPatch.skipMode = partialSettings.skipMode
+        if (partialSettings.customSkipSec !== undefined)
+          appPatch.customSkipSec = partialSettings.customSkipSec
+        if (partialSettings.autoSkipSegments !== undefined)
+          appPatch.autoSkipSegments = partialSettings.autoSkipSegments
+        if (partialSettings.seekStepSec !== undefined)
+          appPatch.seekStepSec = partialSettings.seekStepSec
+        if (partialSettings.autoPlayNext !== undefined)
+          appPatch.autoPlayNext = partialSettings.autoPlayNext
+        if (partialSettings.continueFromLast !== undefined)
+          appPatch.continueFromLast = partialSettings.continueFromLast
+        if (partialSettings.unverifiedSources !== undefined)
+          appPatch.unverifiedSources = partialSettings.unverifiedSources
+        if (partialSettings.kodikQuality !== undefined)
+          appPatch.kodikQuality = partialSettings.kodikQuality
+        if (Object.keys(appPatch).length > 0) {
+          updateAppSettings(appPatch)
+        }
+        return updated
+      })
   )
 }

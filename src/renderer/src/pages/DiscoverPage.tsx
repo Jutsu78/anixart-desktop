@@ -25,6 +25,7 @@ import type { InterestingItem } from '@shared/types/discover'
 import type { Release, ReleaseComment } from '@shared/types/release'
 import { CollectionCard } from '../components/CollectionCard'
 import { useDiscoverHub } from '../hooks/useDiscover'
+import { FALLBACK_APP_SETTINGS, useAppSettings } from '../hooks/useSettings'
 import { formatGrade, formatUnixDate, pluralize } from '../utils/format'
 
 interface DiscoverPageProps {
@@ -68,15 +69,16 @@ function formatPosterEpisodes(release: Release): string {
 
 interface BannerMediaProps {
   item: InterestingItem
+  disableAnimation: boolean
 }
 
-function BannerMedia({ item }: BannerMediaProps): React.JSX.Element {
+function BannerMedia({ item, disableAnimation }: BannerMediaProps): React.JSX.Element {
   const [videoError, setVideoError] = useState(false)
   const [imgError, setImgError] = useState(false)
   const animUrl = item.image_animation?.trim() || ''
   const isMp4 = animUrl.toLowerCase().endsWith('.mp4')
 
-  if (isMp4 && !videoError) {
+  if (isMp4 && !videoError && !disableAnimation) {
     return (
       <video
         key={animUrl}
@@ -92,7 +94,7 @@ function BannerMedia({ item }: BannerMediaProps): React.JSX.Element {
     )
   }
 
-  const fallbackSrc = (!isMp4 && animUrl) || item.image
+  const fallbackSrc = (!isMp4 && !disableAnimation && animUrl) || item.image
   if (fallbackSrc && !imgError) {
     return (
       <img
@@ -115,11 +117,13 @@ function BannerMedia({ item }: BannerMediaProps): React.JSX.Element {
 
 interface InterestingCarouselProps {
   items: InterestingItem[]
+  resourceSaverMode: boolean
   onSelect: (item: InterestingItem) => void
 }
 
 function InterestingCarousel({
   items,
+  resourceSaverMode,
   onSelect
 }: InterestingCarouselProps): React.JSX.Element | null {
   const [activeIndex, setActiveIndex] = useState(0)
@@ -130,7 +134,7 @@ function InterestingCarousel({
   const nextIndex = items.length > 1 ? (safeIndex + 1) % items.length : null
 
   useEffect(() => {
-    if (items.length <= 1 || isHovered) {
+    if (items.length <= 1 || isHovered || resourceSaverMode) {
       return
     }
     const stepPercent = (BANNER_TICK_MS / BANNER_INTERVAL_MS) * 100
@@ -145,7 +149,7 @@ function InterestingCarousel({
     }, BANNER_TICK_MS)
 
     return () => window.clearInterval(timer)
-  }, [items.length, isHovered])
+  }, [items.length, isHovered, resourceSaverMode])
 
   if (items.length === 0) {
     return null
@@ -171,14 +175,21 @@ function InterestingCarousel({
       className="relative"
     >
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-        <div className="group relative overflow-hidden rounded-3xl border border-white/[0.1] bg-[#18181B]">
+        <div
+          data-dark-surface="true"
+          className="group relative overflow-hidden rounded-3xl border border-white/[0.1] bg-[#18181B]"
+        >
           <button
             type="button"
             onClick={() => onSelect(activeItem)}
             className="block w-full cursor-pointer text-left focus:outline-none"
           >
             <div className="relative aspect-[16/8.2] w-full overflow-hidden bg-[#141417]">
-              <BannerMedia key={activeItem.id} item={activeItem} />
+              <BannerMedia
+                key={activeItem.id}
+                item={activeItem}
+                disableAnimation={resourceSaverMode}
+              />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0E0E10] via-[#0E0E10]/30 to-transparent" />
 
               <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6">
@@ -226,6 +237,7 @@ function InterestingCarousel({
         {peekItem && (
           <button
             type="button"
+            data-dark-surface="true"
             onClick={() => onSelect(peekItem)}
             className="group relative hidden cursor-pointer flex-col overflow-hidden rounded-3xl border border-white/[0.08] bg-[#18181B] text-left transition-colors hover:border-white/[0.16] lg:flex"
           >
@@ -536,6 +548,8 @@ export function DiscoverPage({
 }: DiscoverPageProps): React.JSX.Element {
   const [revealedSpoilers, setRevealedSpoilers] = useState<Set<number>>(() => new Set())
   const hubQuery = useDiscoverHub()
+  const settingsQuery = useAppSettings()
+  const resourceSaverMode = (settingsQuery.data ?? FALLBACK_APP_SETTINGS).resourceSaverMode
 
   const interesting = useMemo(
     () => (hubQuery.data?.interesting ?? EMPTY_INTERESTING).filter((item) => !item.is_hidden),
@@ -619,7 +633,11 @@ export function DiscoverPage({
             </div>
           ) : (
             <>
-              <InterestingCarousel items={interesting} onSelect={handleSelectInteresting} />
+              <InterestingCarousel
+                items={interesting}
+                resourceSaverMode={resourceSaverMode}
+                onSelect={handleSelectInteresting}
+              />
 
               <section className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                 <button

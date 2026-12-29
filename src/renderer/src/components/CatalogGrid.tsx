@@ -1,7 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react'
 import type { Release } from '@shared/types/release'
-import { ReleaseCard, ReleaseCardSkeleton } from './ReleaseCard'
+import { FALLBACK_APP_SETTINGS, useAppSettings } from '../hooks/useSettings'
+import {
+  ReleaseCard,
+  ReleaseCardSkeleton,
+  ReleaseGridCard,
+  ReleaseGridCardSkeleton
+} from './ReleaseCard'
 
 interface CatalogGridProps {
   releases: Release[]
@@ -33,6 +39,8 @@ export function CatalogGrid({
   onSelectRelease
 }: CatalogGridProps): React.JSX.Element {
   const sentinelRef = useRef<HTMLDivElement | null>(null)
+  const settingsQuery = useAppSettings()
+  const viewMode = (settingsQuery.data ?? FALLBACK_APP_SETTINGS).releaseViewMode
 
   useEffect(() => {
     const node = sentinelRef.current
@@ -54,7 +62,13 @@ export function CatalogGrid({
   }, [hasNextPage, isFetchingNextPage, isError, onLoadMore])
 
   if (isLoading) {
-    return (
+    return viewMode === 'grid' ? (
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+        {Array.from({ length: SKELETON_COUNT }, (_, index) => (
+          <ReleaseGridCardSkeleton key={index} />
+        ))}
+      </div>
+    ) : (
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
         {Array.from({ length: SKELETON_COUNT }, (_, index) => (
           <ReleaseCardSkeleton key={index} />
@@ -96,11 +110,19 @@ export function CatalogGrid({
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-        {releases.map((release) => (
-          <ReleaseCard key={release.id} release={release} onSelect={onSelectRelease} />
-        ))}
-      </div>
+      {viewMode === 'grid' ? (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          {releases.map((release) => (
+            <ReleaseGridCard key={release.id} release={release} onSelect={onSelectRelease} />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+          {releases.map((release) => (
+            <ReleaseCard key={release.id} release={release} onSelect={onSelectRelease} />
+          ))}
+        </div>
+      )}
 
       {isError && (
         <div className="flex items-center justify-between rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">

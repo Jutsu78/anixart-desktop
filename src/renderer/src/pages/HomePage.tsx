@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { SlidersHorizontal, X } from 'lucide-react'
 import type { Release, ReleaseFilterRequest } from '@shared/types/release'
 import { CatalogGrid } from '../components/CatalogGrid'
+import { ContinueBanner } from '../components/ContinueBanner'
 import {
   AGE_RATING_OPTIONS,
   CATEGORY_OPTIONS,
@@ -21,6 +22,7 @@ interface HomePageProps {
   onOpenFilter: () => void
   onResetFilter: () => void
   onSelectRelease: (release: Release) => void
+  onOpenReleaseById: (releaseId: number) => void
 }
 
 function buildFilterSummaryChips(filter: ReleaseFilterRequest): string[] {
@@ -77,7 +79,8 @@ export function HomePage({
   onSelectTab,
   onOpenFilter,
   onResetFilter,
-  onSelectRelease
+  onSelectRelease,
+  onOpenReleaseById
 }: HomePageProps): React.JSX.Element {
   const activePreset = useMemo(
     () => HOME_TAB_PRESETS.find((preset) => preset.id === activeTab) ?? HOME_TAB_PRESETS[0],
@@ -166,6 +169,8 @@ export function HomePage({
       </header>
 
       <div className="flex-1 overflow-y-auto px-6 py-5">
+        <ContinueBanner onOpenRelease={onOpenReleaseById} />
+
         <CatalogGrid
           releases={releases}
           isLoading={query.isPending}

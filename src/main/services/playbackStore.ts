@@ -18,7 +18,11 @@ export const DEFAULT_PLAYBACK_SETTINGS: PlaybackSettings = {
   skipMode: 'auto',
   customSkipSec: 85,
   autoSkipSegments: false,
+  seekStepSec: 10,
+  autoPlayNext: true,
   continueFromLast: true,
+  unverifiedSources: true,
+  kodikQuality: 'high',
   aspectRatio: 'contain',
   playbackRate: 1,
   volume: 1
@@ -113,6 +117,49 @@ export function getAllPlaybackStates(): Record<string, ReleasePlaybackState> {
     }
   }
   return result
+}
+
+export function mergePlaybackStates(incoming: Record<string, ReleasePlaybackState>): number {
+  const store = loadStore()
+  let importedCount = 0
+
+  for (const [releaseKey, state] of Object.entries(incoming)) {
+    if (!state || typeof state !== 'object') {
+      continue
+    }
+    const existing = store.releases[releaseKey] ?? {
+      lastEpisode: null,
+      episodes: {}
+    }
+
+    const mergedEpisodes = { ...existing.episodes }
+    for (const [epKey, ep] of Object.entries(state.episodes ?? {})) {
+      const prev = mergedEpisodes[epKey]
+      if (!prev || (ep.updatedAt ?? 0) >= (prev.updatedAt ?? 0)) {
+        mergedEpisodes[epKey] = ep
+      }
+    }
+
+    const nextLast =
+      state.lastEpisode &&
+      (!existing.lastEpisode ||
+        (state.lastEpisode.updatedAt ?? 0) >= (existing.lastEpisode.updatedAt ?? 0))
+        ? state.lastEpisode
+        : existing.lastEpisode
+
+    store.releases[releaseKey] = {
+      releaseTitle: state.releaseTitle || existing.releaseTitle,
+      lastEpisode: nextLast,
+      episodes: mergedEpisodes
+    }
+    importedCount += 1
+  }
+
+  if (importedCount > 0) {
+    persistStore(store)
+  }
+
+  return importedCount
 }
 
 export function saveEpisodeProgress(payload: SaveProgressPayload): ReleasePlaybackState {

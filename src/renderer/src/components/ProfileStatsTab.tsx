@@ -16,6 +16,7 @@ import type { Release } from '@shared/types/release'
 import { useHistoryList } from '../hooks/useBookmarks'
 import { useAllPlaybackStates } from '../hooks/usePlayback'
 import { useProfileBlog, useProfileBlogArticles } from '../hooks/useProfile'
+import { FALLBACK_APP_SETTINGS, useAppSettings } from '../hooks/useSettings'
 import type { BookmarksTabId } from '../pages/BookmarksPage'
 import { BOOKMARK_STATUS_STYLES } from '../styles/theme'
 import {
@@ -241,6 +242,8 @@ export function ProfileStatsTab({
   const articlesQuery = useProfileBlogArticles(blogChannelId, blogChannelId !== null)
   const allPlaybackQuery = useAllPlaybackStates(isOwnProfile)
   const cloudHistoryQuery = useHistoryList(isOwnProfile)
+  const appSettingsQuery = useAppSettings()
+  const watchTimeFormat = (appSettingsQuery.data ?? FALLBACK_APP_SETTINGS).profileWatchTimeFormat
 
   useEffect(() => {
     if (!pinnedDynamicKey) {
@@ -697,7 +700,7 @@ export function ProfileStatsTab({
                 <Clock className="h-4 w-4" />
               </div>
               <div className="mt-3 text-xl leading-tight font-bold text-white">
-                {formatWatchedDuration(profile.watched_time || 0)}
+                {formatWatchedDuration(profile.watched_time || 0, watchTimeFormat)}
               </div>
               <div className="mt-1 text-xs text-zinc-400">время просмотра</div>
             </section>

@@ -1,4 +1,6 @@
 export const DEFAULT_ANIXART_BASE_URL = 'https://api-s.anixsekai.com'
+export const PRIMARY_ANIXART_BASE_URL = 'https://api.anixsekai.com'
+export const MIRROR_ANIXART_BASE_URL = 'https://api-s.anixsekai.com'
 
 export type QueryParamValue = string | number | boolean | null | undefined
 export type QueryParams = Record<string, QueryParamValue>
@@ -23,6 +25,16 @@ export const ANIXART_ENDPOINTS = {
   profileBadgeEdit: (badgeId: number): string => `/profile/preference/badge/edit/${badgeId}`,
   profileBadgeRemove: '/profile/preference/badge/remove',
   profilePreferenceMy: '/profile/preference/my',
+  notificationPreferenceMy: '/profile/preference/notification/my',
+  notificationEpisodeEdit: '/profile/preference/notification/episode/edit',
+  notificationFirstEpisodeEdit: '/profile/preference/notification/episode/first/edit',
+  notificationRelatedReleaseEdit: '/profile/preference/notification/related/release/edit',
+  notificationCommentEdit: '/profile/preference/notification/comment/edit',
+  notificationArticleEdit: '/profile/preference/notification/article/edit',
+  notificationMyArticleCommentEdit: '/profile/preference/notification/my/article/comment/edit',
+  notificationMyCollectionCommentEdit:
+    '/profile/preference/notification/my/collection/comment/edit',
+  notificationReportProcessEdit: '/profile/preference/notification/report/process/edit',
   profileStatusEdit: '/profile/preference/status/edit',
   profileSocialMy: '/profile/preference/social',
   profileSocialByProfile: (id: number): string => `/profile/social/${id}`,

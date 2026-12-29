@@ -19,7 +19,11 @@ export const FALLBACK_PLAYBACK_SETTINGS: PlaybackSettings = {
   skipMode: 'auto',
   customSkipSec: 85,
   autoSkipSegments: false,
+  seekStepSec: 10,
+  autoPlayNext: true,
   continueFromLast: true,
+  unverifiedSources: true,
+  kodikQuality: 'high',
   aspectRatio: 'contain',
   playbackRate: 1,
   volume: 1
@@ -45,6 +49,7 @@ export function useUpdatePlaybackSettings(): UseMutationResult<
       unwrapIpcResult(await window.anixart.updatePlaybackSettings(partial)),
     onSuccess: (updated) => {
       queryClient.setQueryData(['playback', 'settings'], updated)
+      void queryClient.invalidateQueries({ queryKey: ['settings', 'app'] })
     }
   })
 }

@@ -5,7 +5,32 @@ import icon from '../../resources/icon.png?asset'
 import { anixartClient } from './api/client'
 import { registerIpcHandlers } from './ipc/register'
 import { loadAuthSession } from './services/authStore'
-import { setupNetworkInterceptors } from './services/videoNetwork'
+import { applyAlternativeConnectionMode } from './services/connectionManager'
+import { getAppSettings } from './services/settingsStore'
+import { isAdBlockedUrl, isEmbedHost, setupNetworkInterceptors } from './services/videoNetwork'
+
+function isEmbedReferrer(rawUrl: string | undefined): boolean {
+  if (!rawUrl) {
+    return false
+  }
+  try {
+    const parsed = new URL(rawUrl)
+    return isEmbedHost(parsed.hostname)
+  } catch {
+    return false
+  }
+}
+
+function resolveWindowBg(): string {
+  const settings = getAppSettings()
+  if (settings.themeMode === 'light') {
+    return '#F6F6F8'
+  }
+  if (settings.amoledBlack) {
+    return '#000000'
+  }
+  return '#0E0E10'
+}
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
@@ -14,7 +39,7 @@ function createWindow(): void {
     minWidth: 960,
     minHeight: 640,
     title: 'Anixart',
-    backgroundColor: '#0E0E10',
+    backgroundColor: resolveWindowBg(),
     show: false,
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),
@@ -29,8 +54,15 @@ function createWindow(): void {
   })
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
+    const settings = getAppSettings()
+    if (settings.webPlayerAdBlock) {
+      if (isAdBlockedUrl(details.url) || isEmbedReferrer(details.referrer?.url)) {
+        return { action: 'deny' }
+      }
+    }
+
     if (details.url.startsWith('https://') || details.url.startsWith('http://')) {
-      shell.openExternal(details.url)
+      void shell.openExternal(details.url)
     }
     return { action: 'deny' }
   })
@@ -43,7 +75,8 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
-  nativeTheme.themeSource = 'dark'
+  const initialSettings = getAppSettings()
+  nativeTheme.themeSource = initialSettings.themeMode
   electronApp.setAppUserModelId('com.anixart.desktop')
 
   app.on('browser-window-created', (_, window) => {
@@ -55,6 +88,7 @@ app.whenReady().then(() => {
     anixartClient.setToken(savedSession.token)
   }
 
+  void applyAlternativeConnectionMode(initialSettings.alternativeConnection)
   setupNetworkInterceptors()
   registerIpcHandlers()
   createWindow()

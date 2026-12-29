@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Release, ReleaseFilterRequest } from '@shared/types/release'
 import { AuthModal } from './components/AuthModal'
 import { FilterDrawer } from './components/FilterDrawer'
@@ -7,6 +7,7 @@ import { Sidebar, type NavSection } from './components/Sidebar'
 import { countActiveFilterFields, type HomeTabId } from './constants/catalog'
 import { useAuthSession, useSignOut } from './hooks/useAuth'
 import { useRandomRelease } from './hooks/useDiscover'
+import { FALLBACK_APP_SETTINGS, useAppSettings } from './hooks/useSettings'
 import { BookmarksPage, type BookmarksTabId } from './pages/BookmarksPage'
 import { CollectionDetailPage } from './pages/CollectionDetailPage'
 import { CollectionsPage } from './pages/CollectionsPage'
@@ -19,6 +20,7 @@ import { ProfilePage } from './pages/ProfilePage'
 import { ReleasePage } from './pages/ReleasePage'
 import { SchedulePage } from './pages/SchedulePage'
 import { SearchPage } from './pages/SearchPage'
+import { SettingsPage } from './pages/SettingsPage'
 
 type OverlayView =
   | { kind: 'release'; releaseId: number; isRandom?: boolean }
@@ -32,8 +34,8 @@ type OverlayView =
 
 function App(): React.JSX.Element {
   const [activeSection, setActiveSection] = useState<NavSection>('home')
-  const [activeHomeTab, setActiveHomeTab] = useState<HomeTabId>('anime')
-  const [bookmarksTab, setBookmarksTab] = useState<BookmarksTabId>('watching')
+  const [selectedHomeTab, setSelectedHomeTab] = useState<HomeTabId | null>(null)
+  const [selectedBookmarksTab, setSelectedBookmarksTab] = useState<BookmarksTabId | null>(null)
   const [customFilter, setCustomFilter] = useState<ReleaseFilterRequest | null>(null)
   const [isFilterOpen, setIsFilterOpen] = useState(false)
   const [isAuthOpen, setIsAuthOpen] = useState(false)
@@ -41,9 +43,39 @@ function App(): React.JSX.Element {
   const [viewStack, setViewStack] = useState<OverlayView[]>([])
   const [searchQuery, setSearchQuery] = useState('')
 
+  const appSettingsQuery = useAppSettings()
   const sessionQuery = useAuthSession()
   const signOut = useSignOut()
   const randomRelease = useRandomRelease()
+
+  const appSettings = appSettingsQuery.data ?? FALLBACK_APP_SETTINGS
+  const activeHomeTab: HomeTabId = selectedHomeTab ?? appSettings.defaultHomeTab
+  const bookmarksTab: BookmarksTabId = selectedBookmarksTab ?? appSettings.defaultBookmarksTab
+
+  useEffect(() => {
+    const root = document.documentElement
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
+
+    const applyTheme = (): void => {
+      const resolvedTheme =
+        appSettings.themeMode === 'system'
+          ? mediaQuery.matches
+            ? 'dark'
+            : 'light'
+          : appSettings.themeMode
+
+      root.setAttribute('data-theme', resolvedTheme)
+      root.setAttribute(
+        'data-amoled',
+        resolvedTheme === 'dark' && appSettings.amoledBlack ? 'true' : 'false'
+      )
+      root.setAttribute('data-reduced-motion', appSettings.resourceSaverMode ? 'true' : 'false')
+    }
+
+    applyTheme()
+    mediaQuery.addEventListener('change', applyTheme)
+    return () => mediaQuery.removeEventListener('change', applyTheme)
+  }, [appSettings.themeMode, appSettings.amoledBlack, appSettings.resourceSaverMode])
 
   const session = sessionQuery.data
   const isAuthenticated = Boolean(session?.isAuthenticated)
@@ -140,14 +172,14 @@ function App(): React.JSX.Element {
 
   const handleOpenBookmarks = (tab?: BookmarksTabId): void => {
     if (tab) {
-      setBookmarksTab(tab)
+      setSelectedBookmarksTab(tab)
     }
     setActiveSection('bookmarks')
     setViewStack([])
   }
 
   const handleSelectHomeTab = (tab: HomeTabId): void => {
-    setActiveHomeTab(tab)
+    setSelectedHomeTab(tab)
     setCustomFilter(null)
     setViewStack([])
   }
@@ -187,6 +219,8 @@ function App(): React.JSX.Element {
       <Sidebar
         activeSection={activeSection}
         session={session}
+        appIcon={appSettings.appIcon}
+        compact={appSettings.compactSidebar}
         onSelectSection={handleSelectSection}
         onOpenAuth={() => setIsAuthOpen(true)}
         onOpenEditProfile={handleOpenEditProfile}
@@ -261,6 +295,7 @@ function App(): React.JSX.Element {
             onOpenFilter={() => setIsFilterOpen(true)}
             onResetFilter={() => setCustomFilter(null)}
             onSelectRelease={handleSelectRelease}
+            onOpenReleaseById={(id) => handleOpenReleaseById(id)}
           />
         ) : activeSection === 'search' ? (
           <SearchPage
@@ -273,13 +308,16 @@ function App(): React.JSX.Element {
           <BookmarksPage
             isAuthenticated={isAuthenticated}
             activeTab={bookmarksTab}
-            onSelectTab={setBookmarksTab}
+            onSelectTab={setSelectedBookmarksTab}
             onOpenAuth={() => setIsAuthOpen(true)}
             onSelectRelease={handleSelectRelease}
+            onOpenReleaseById={(id) => handleOpenReleaseById(id)}
             onSelectRandomRelease={handleSelectRandomRelease}
             onOpenCollection={handleOpenCollectionById}
             onOpenCollectionsCatalog={() => handlePushView({ kind: 'collections' })}
           />
+        ) : activeSection === 'settings' ? (
+          <SettingsPage isAuthenticated={isAuthenticated} onOpenAuth={() => setIsAuthOpen(true)} />
         ) : activeSection === 'profile' ? (
           <ProfilePage
             key={`my-profile-${currentUserId ?? 'guest'}`}
