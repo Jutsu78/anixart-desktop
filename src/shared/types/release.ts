@@ -158,6 +158,21 @@ export interface Release {
   last_view_episode?: {
     position?: number
     name?: string | null
+    sourceId?: number
+    source?:
+      | {
+          id?: number
+          name?: string
+          type?:
+            | {
+                id?: number
+                name?: string
+              }
+            | number
+            | null
+        }
+      | number
+      | null
   } | null
   last_view_episode_name?: string | null
   last_view_episode_type_name?: string | null

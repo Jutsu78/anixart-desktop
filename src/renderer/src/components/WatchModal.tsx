@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
   ArrowLeft,
@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Circle,
   Eye,
+  History,
   Loader2,
   Mic,
   Play,
@@ -27,10 +28,11 @@ import { formatPlayerTime, formatViewsShort, pluralize } from '../utils/format'
 import { VideoPlayerModal } from './VideoPlayerModal'
 
 export interface WatchInitialSelection {
-  typeId: number
-  typeName: string
-  sourceId: number
-  sourceName: string
+  typeId?: number
+  typeName?: string
+  sourceId?: number
+  sourceName?: string
+  focusPosition?: number
 }
 
 interface WatchModalProps {
@@ -39,6 +41,7 @@ interface WatchModalProps {
   releaseTitle: string
   isAuthenticated: boolean
   initialSelection?: WatchInitialSelection | null
+  serverLastViewPosition?: number | null
   onClose: () => void
 }
 
@@ -63,7 +66,7 @@ function VoiceoverRow({ item, isLastUsed, onSelect }: VoiceoverRowProps): React.
       onClick={() => onSelect(item)}
       className={`flex w-full cursor-pointer items-center gap-3.5 rounded-2xl border px-4 py-3 text-left transition-colors ${
         isLastUsed
-          ? 'border-[#4A4259] bg-[#4A4259]/20 hover:bg-[#4A4259]/30'
+          ? 'border-[#A89EC9]/35 bg-[#2C2A35] hover:bg-[#34313F]'
           : 'border-white/[0.06] bg-[#18181B] hover:border-white/[0.15] hover:bg-[#222226]'
       }`}
     >
@@ -123,6 +126,7 @@ interface WatchModalContentProps {
   releaseTitle: string
   isAuthenticated: boolean
   initialSelection?: WatchInitialSelection | null
+  serverLastViewPosition?: number | null
   onClose: () => void
 }
 
@@ -131,11 +135,17 @@ function WatchModalContent({
   releaseTitle,
   isAuthenticated,
   initialSelection,
+  serverLastViewPosition,
   onClose
 }: WatchModalContentProps): React.JSX.Element {
   const [voiceFilter, setVoiceFilter] = useState<VoiceFilter>('all')
-  const [selectedTypeId, setSelectedTypeId] = useState<number | null>(
-    () => initialSelection?.typeId ?? null
+  const [manualTypeSelection, setManualTypeSelection] = useState<{
+    overridden: boolean
+    typeId: number | null
+  }>(() =>
+    initialSelection?.typeId != null
+      ? { overridden: true, typeId: initialSelection.typeId }
+      : { overridden: false, typeId: null }
   )
   const [selectedSourceId, setSelectedSourceId] = useState<number | null>(
     () => initialSelection?.sourceId ?? null
@@ -146,6 +156,9 @@ function WatchModalContent({
   const [pendingAskPosition, setPendingAskPosition] = useState<number | null>(null)
   const [playerModeChoice, setPlayerModeChoice] = useState<'builtin' | 'web' | undefined>(undefined)
 
+  const episodeRowRefs = useRef<Map<number, HTMLDivElement>>(new Map())
+  const autoScrolledKeyRef = useRef<string | null>(null)
+
   const playbackSettingsQuery = usePlaybackSettings()
   const playerModePref = (playbackSettingsQuery.data ?? FALLBACK_PLAYBACK_SETTINGS).playerMode
   const playbackStateQuery = useReleasePlaybackState(releaseId)
@@ -153,6 +166,26 @@ function WatchModalContent({
   const setServerWatched = useSetEpisodeWatched()
   const typesQuery = useEpisodeTypes(releaseId, true)
   const allTypes = typesQuery.data ?? EMPTY_TYPES
+
+  const resolvedInitialTypeId = useMemo<number | null>(() => {
+    if (initialSelection?.typeId != null) {
+      return initialSelection.typeId
+    }
+    const targetName = initialSelection?.typeName?.trim().toLowerCase()
+    if (!targetName || allTypes.length === 0) {
+      return null
+    }
+    const exact = allTypes.find((item) => item.name.trim().toLowerCase() === targetName)
+    if (exact) {
+      return exact.id
+    }
+    const partial = allTypes.find((item) => item.name.trim().toLowerCase().includes(targetName))
+    return partial?.id ?? null
+  }, [initialSelection, allTypes])
+
+  const selectedTypeId = manualTypeSelection.overridden
+    ? manualTypeSelection.typeId
+    : resolvedInitialTypeId
 
   const selectedType = useMemo<EpisodeType | null>(() => {
     if (selectedTypeId == null) {
@@ -165,7 +198,7 @@ function WatchModalContent({
     if (initialSelection && initialSelection.typeId === selectedTypeId) {
       return {
         id: initialSelection.typeId,
-        name: initialSelection.typeName,
+        name: initialSelection.typeName ?? 'Озвучка',
         icon: null,
         workers: null,
         is_sub: false,
@@ -195,7 +228,7 @@ function WatchModalContent({
       ) {
         return {
           id: initialSelection.sourceId,
-          name: initialSelection.sourceName,
+          name: initialSelection.sourceName ?? 'Источник',
           episodes_count: 0,
           quality: 0
         }
@@ -252,20 +285,159 @@ function WatchModalContent({
     return base
   }, [allEpisodes, episodeSearch, episodeSortAsc])
 
+  const playbackState = playbackStateQuery.data
+  const lastEpisode = playbackState?.lastEpisode ?? null
+  const localEpisodes = playbackState?.episodes
+  const explicitFocus = initialSelection?.focusPosition
+
+  const targetEpisodePosition = useMemo<number | null>(() => {
+    if (!selectedType || allEpisodes.length === 0) {
+      return null
+    }
+    const hasPos = (pos: number | null | undefined): pos is number =>
+      typeof pos === 'number' &&
+      Number.isFinite(pos) &&
+      allEpisodes.some((ep) => ep.position === pos)
+
+    if (
+      lastEpisode &&
+      lastEpisode.typeId === selectedType.id &&
+      (!activeSource || lastEpisode.sourceId === activeSource.id) &&
+      hasPos(lastEpisode.position)
+    ) {
+      return lastEpisode.position
+    }
+
+    if (lastEpisode && lastEpisode.typeId === selectedType.id && hasPos(lastEpisode.position)) {
+      return lastEpisode.position
+    }
+
+    if (hasPos(explicitFocus)) {
+      return explicitFocus
+    }
+
+    if (hasPos(serverLastViewPosition)) {
+      return serverLastViewPosition
+    }
+
+    let highestServerWatched: number | null = null
+    for (const ep of allEpisodes) {
+      if (ep.is_watched && (highestServerWatched === null || ep.position > highestServerWatched)) {
+        highestServerWatched = ep.position
+      }
+    }
+    if (highestServerWatched !== null) {
+      return highestServerWatched
+    }
+
+    if (lastEpisode && hasPos(lastEpisode.position)) {
+      return lastEpisode.position
+    }
+
+    if (localEpisodes) {
+      let highestLocalWatched: number | null = null
+      for (const entry of Object.values(localEpisodes)) {
+        if (
+          (entry.isWatched || entry.timeSec > 0) &&
+          hasPos(entry.position) &&
+          (highestLocalWatched === null || entry.position > highestLocalWatched)
+        ) {
+          highestLocalWatched = entry.position
+        }
+      }
+      if (highestLocalWatched !== null) {
+        return highestLocalWatched
+      }
+    }
+
+    return null
+  }, [
+    selectedType,
+    activeSource,
+    allEpisodes,
+    lastEpisode,
+    explicitFocus,
+    serverLastViewPosition,
+    localEpisodes
+  ])
+
+  const scrollToTargetEpisode = useCallback(
+    (behavior: ScrollBehavior) => {
+      if (targetEpisodePosition === null) {
+        return false
+      }
+      const el = episodeRowRefs.current.get(targetEpisodePosition)
+      if (!el) {
+        return false
+      }
+      el.scrollIntoView({ block: 'center', behavior })
+      return true
+    },
+    [targetEpisodePosition]
+  )
+
+  useEffect(() => {
+    if (
+      playingPosition !== null ||
+      !selectedType ||
+      !activeSource ||
+      sourcesQuery.isPending ||
+      episodesQuery.isPending ||
+      targetEpisodePosition === null ||
+      episodeSearch.trim().length > 0
+    ) {
+      return
+    }
+    const scrollKey = `${selectedType.id}:${activeSource.id}:${targetEpisodePosition}`
+    if (autoScrolledKeyRef.current === scrollKey) {
+      return
+    }
+    const rafId = window.requestAnimationFrame(() => {
+      if (scrollToTargetEpisode('auto')) {
+        autoScrolledKeyRef.current = scrollKey
+      }
+    })
+    return () => window.cancelAnimationFrame(rafId)
+  }, [
+    playingPosition,
+    selectedType,
+    activeSource,
+    sourcesQuery.isPending,
+    episodesQuery.isPending,
+    targetEpisodePosition,
+    episodeSearch,
+    scrollToTargetEpisode
+  ])
+
+  const handleJumpToLastEpisode = (): void => {
+    if (targetEpisodePosition === null) {
+      return
+    }
+    if (episodeSearch.trim().length > 0) {
+      setEpisodeSearch('')
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          scrollToTargetEpisode('smooth')
+        })
+      })
+      return
+    }
+    scrollToTargetEpisode('smooth')
+  }
+
   const handleSelectType = (item: EpisodeType): void => {
-    setSelectedTypeId(item.id)
+    autoScrolledKeyRef.current = null
+    setManualTypeSelection({ overridden: true, typeId: item.id })
     setSelectedSourceId(null)
     setEpisodeSearch('')
   }
 
   const handleBackToTypes = (): void => {
-    setSelectedTypeId(null)
+    autoScrolledKeyRef.current = null
+    setManualTypeSelection({ overridden: true, typeId: null })
     setSelectedSourceId(null)
     setEpisodeSearch('')
   }
-
-  const playbackState = playbackStateQuery.data
-  const lastEpisode = playbackState?.lastEpisode ?? null
 
   if (playingPosition !== null && selectedType && activeSource && allEpisodes.length > 0) {
     return (
@@ -321,6 +493,18 @@ function WatchModalContent({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            {selectedType && allEpisodes.length > 0 && (
+              <button
+                type="button"
+                disabled={targetEpisodePosition === null}
+                onClick={handleJumpToLastEpisode}
+                title="Перейти к последней серии"
+                aria-label="Перейти к последней серии"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/[0.08] bg-[#18181B] text-zinc-200 transition-colors hover:bg-[#222226] hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <History className="h-3.5 w-3.5" />
+              </button>
+            )}
             {selectedType && allEpisodes.length > 1 && (
               <button
                 type="button"
@@ -400,7 +584,10 @@ function WatchModalContent({
                     <VoiceoverRow
                       key={item.id}
                       item={item}
-                      isLastUsed={lastEpisode?.typeId === item.id}
+                      isLastUsed={
+                        lastEpisode?.typeId === item.id ||
+                        (lastEpisode == null && resolvedInitialTypeId === item.id)
+                      }
                       onSelect={handleSelectType}
                     />
                   ))}
@@ -421,7 +608,10 @@ function WatchModalContent({
                         <button
                           key={src.id}
                           type="button"
-                          onClick={() => setSelectedSourceId(src.id)}
+                          onClick={() => {
+                            autoScrolledKeyRef.current = null
+                            setSelectedSourceId(src.id)
+                          }}
                           className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                             isActive
                               ? 'bg-[#4A4259] text-white'
@@ -494,14 +684,27 @@ function WatchModalContent({
                     const epName = episode.name?.trim() || `${episode.position} серия`
                     const progressEntry = playbackState?.episodes[String(episode.position)]
                     const isWatched = Boolean(progressEntry?.isWatched || episode.is_watched)
-                    const isLastWatched = lastEpisode?.position === episode.position
+                    const isTargetEpisode = targetEpisodePosition === episode.position
+                    const isPartiallyWatched = Boolean(
+                      progressEntry &&
+                      progressEntry.timeSec > 0 &&
+                      (progressEntry.durationSec <= 0 ||
+                        progressEntry.timeSec < progressEntry.durationSec - 2)
+                    )
 
                     return (
                       <div
                         key={`${episode.sourceId ?? activeSource?.id}-${episode.position}`}
+                        ref={(node) => {
+                          if (node) {
+                            episodeRowRefs.current.set(episode.position, node)
+                          } else {
+                            episodeRowRefs.current.delete(episode.position)
+                          }
+                        }}
                         className={`group flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 transition-colors ${
-                          isLastWatched
-                            ? 'border-[#4A4259] bg-[#4A4259]/20 hover:bg-[#4A4259]/30'
+                          isTargetEpisode
+                            ? 'border-[#A89EC9]/35 bg-[#2C2A35] hover:bg-[#34313F]'
                             : 'border-white/[0.06] bg-[#18181B] hover:border-white/[0.14] hover:bg-[#222226]'
                         }`}
                       >
@@ -517,7 +720,13 @@ function WatchModalContent({
                           }}
                           className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
                         >
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#222226] text-zinc-300 group-hover:bg-[#4A4259] group-hover:text-white">
+                          <span
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors ${
+                              isTargetEpisode
+                                ? 'bg-[#4A4259] text-white'
+                                : 'bg-[#222226] text-zinc-300 group-hover:bg-[#4A4259] group-hover:text-white'
+                            }`}
+                          >
                             <Play className="h-3.5 w-3.5 fill-current" />
                           </span>
 
@@ -533,7 +742,7 @@ function WatchModalContent({
                               )}
                             </div>
 
-                            {progressEntry && progressEntry.timeSec > 0 && (
+                            {isPartiallyWatched && progressEntry && (
                               <div className="mt-0.5 text-[11px] text-zinc-400">
                                 Просмотрено до {formatPlayerTime(progressEntry.timeSec)}
                               </div>
@@ -632,6 +841,7 @@ export function WatchModal({
   releaseTitle,
   isAuthenticated,
   initialSelection,
+  serverLastViewPosition,
   onClose
 }: WatchModalProps): React.JSX.Element | null {
   if (!open) {
@@ -644,6 +854,7 @@ export function WatchModal({
       releaseTitle={releaseTitle}
       isAuthenticated={isAuthenticated}
       initialSelection={initialSelection}
+      serverLastViewPosition={serverLastViewPosition}
       onClose={onClose}
     />
   )

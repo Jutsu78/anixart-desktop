@@ -4,12 +4,17 @@ import { useAllPlaybackStates } from '../hooks/usePlayback'
 import { useReleaseDetails } from '../hooks/useRelease'
 import { FALLBACK_APP_SETTINGS, useAppSettings } from '../hooks/useSettings'
 import { formatPlayerTime } from '../utils/format'
+import type { WatchInitialSelection } from './WatchModal'
 
 interface ContinueBannerProps {
   onOpenRelease: (releaseId: number) => void
+  onContinueRelease: (releaseId: number, selection: WatchInitialSelection) => void
 }
 
-export function ContinueBanner({ onOpenRelease }: ContinueBannerProps): React.JSX.Element | null {
+export function ContinueBanner({
+  onOpenRelease,
+  onContinueRelease
+}: ContinueBannerProps): React.JSX.Element | null {
   const [posterError, setPosterError] = useState(false)
   const settingsQuery = useAppSettings()
   const showBanner = (settingsQuery.data ?? FALLBACK_APP_SETTINGS).showContinueBanner
@@ -23,8 +28,12 @@ export function ContinueBanner({ onOpenRelease }: ContinueBannerProps): React.JS
     let best: {
       releaseId: number
       title: string | null
+      typeId: number
+      typeName: string
+      sourceId: number
+      sourceName: string
+      position: number
       episodeName: string
-      voiceoverName: string
       timeSec: number
       updatedAt: number
     } | null = null
@@ -39,8 +48,12 @@ export function ContinueBanner({ onOpenRelease }: ContinueBannerProps): React.JS
         best = {
           releaseId,
           title: state.releaseTitle?.trim() || null,
+          typeId: last.typeId,
+          typeName: last.typeName || '',
+          sourceId: last.sourceId,
+          sourceName: last.sourceName || '',
+          position: last.position,
           episodeName: last.name || `${last.position} серия`,
-          voiceoverName: last.typeName || '',
           timeSec: last.timeSec,
           updatedAt: last.updatedAt
         }
@@ -65,12 +78,16 @@ export function ContinueBanner({ onOpenRelease }: ContinueBannerProps): React.JS
   const metaParts = [
     latestEntry.episodeName,
     latestEntry.timeSec > 0 ? formatPlayerTime(latestEntry.timeSec) : null,
-    latestEntry.voiceoverName || null
+    latestEntry.typeName || null
   ].filter(Boolean)
 
   return (
     <div className="mb-5 flex items-center justify-between gap-4 rounded-2xl border border-[#4A4259]/45 bg-[#18181B] p-3 shadow-sm">
-      <div className="flex min-w-0 items-center gap-3.5">
+      <button
+        type="button"
+        onClick={() => onOpenRelease(latestEntry.releaseId)}
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3.5 text-left"
+      >
         <div className="relative h-14 w-10 shrink-0 overflow-hidden rounded-lg bg-[#222226]">
           {posterUrl && !posterError ? (
             <img
@@ -93,11 +110,19 @@ export function ContinueBanner({ onOpenRelease }: ContinueBannerProps): React.JS
           <div className="truncate text-sm font-semibold text-white">{displayTitle}</div>
           <div className="mt-0.5 truncate text-xs text-zinc-400">{metaParts.join(' • ')}</div>
         </div>
-      </div>
+      </button>
 
       <button
         type="button"
-        onClick={() => onOpenRelease(latestEntry.releaseId)}
+        onClick={() =>
+          onContinueRelease(latestEntry.releaseId, {
+            typeId: latestEntry.typeId,
+            typeName: latestEntry.typeName,
+            sourceId: latestEntry.sourceId,
+            sourceName: latestEntry.sourceName,
+            focusPosition: latestEntry.position
+          })
+        }
         className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full bg-[#EAEAEA] px-4 py-2 text-xs font-semibold text-[#111113] transition-colors hover:bg-white"
       >
         <Play className="h-3.5 w-3.5 fill-current" />

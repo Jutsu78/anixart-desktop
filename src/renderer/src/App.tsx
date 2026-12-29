@@ -4,6 +4,7 @@ import { AuthModal } from './components/AuthModal'
 import { FilterDrawer } from './components/FilterDrawer'
 import { FriendsModal } from './components/ProfileModals'
 import { Sidebar, type NavSection } from './components/Sidebar'
+import type { WatchInitialSelection } from './components/WatchModal'
 import { countActiveFilterFields, type HomeTabId } from './constants/catalog'
 import { useAuthSession, useSignOut } from './hooks/useAuth'
 import { useRandomRelease } from './hooks/useDiscover'
@@ -23,7 +24,12 @@ import { SearchPage } from './pages/SearchPage'
 import { SettingsPage } from './pages/SettingsPage'
 
 type OverlayView =
-  | { kind: 'release'; releaseId: number; isRandom?: boolean }
+  | {
+      kind: 'release'
+      releaseId: number
+      isRandom?: boolean
+      autoContinueSelection?: WatchInitialSelection
+    }
   | { kind: 'profile'; profileId: number }
   | { kind: 'edit-profile' }
   | { kind: 'popular' }
@@ -83,17 +89,22 @@ function App(): React.JSX.Element {
 
   const currentView = viewStack.length > 0 ? viewStack[viewStack.length - 1] : null
 
-  const handleOpenReleaseById = (releaseId: number, isRandom = false): void => {
+  const handleOpenReleaseById = (
+    releaseId: number,
+    isRandom = false,
+    autoContinueSelection?: WatchInitialSelection
+  ): void => {
     setViewStack((prev) => {
       const top = prev[prev.length - 1]
       if (
+        !autoContinueSelection &&
         top?.kind === 'release' &&
         top.releaseId === releaseId &&
         Boolean(top.isRandom) === isRandom
       ) {
         return prev
       }
-      return [...prev, { kind: 'release', releaseId, isRandom }]
+      return [...prev, { kind: 'release', releaseId, isRandom, autoContinueSelection }]
     })
   }
 
@@ -231,9 +242,10 @@ function App(): React.JSX.Element {
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#0E0E10]">
         {currentView?.kind === 'release' ? (
           <ReleasePage
-            key={`release-${currentView.releaseId}`}
+            key={`release-${currentView.releaseId}-${currentView.autoContinueSelection ? 'continue' : 'view'}`}
             releaseId={currentView.releaseId}
             isAuthenticated={isAuthenticated}
+            autoContinueSelection={currentView.autoContinueSelection}
             onOpenAuth={() => setIsAuthOpen(true)}
             onBack={handlePopView}
             onOpenRelease={(id) => handleOpenReleaseById(id)}
@@ -296,6 +308,7 @@ function App(): React.JSX.Element {
             onResetFilter={() => setCustomFilter(null)}
             onSelectRelease={handleSelectRelease}
             onOpenReleaseById={(id) => handleOpenReleaseById(id)}
+            onContinueRelease={(id, selection) => handleOpenReleaseById(id, false, selection)}
           />
         ) : activeSection === 'search' ? (
           <SearchPage
@@ -312,6 +325,7 @@ function App(): React.JSX.Element {
             onOpenAuth={() => setIsAuthOpen(true)}
             onSelectRelease={handleSelectRelease}
             onOpenReleaseById={(id) => handleOpenReleaseById(id)}
+            onContinueRelease={(id, selection) => handleOpenReleaseById(id, false, selection)}
             onSelectRandomRelease={handleSelectRandomRelease}
             onOpenCollection={handleOpenCollectionById}
             onOpenCollectionsCatalog={() => handlePushView({ kind: 'collections' })}

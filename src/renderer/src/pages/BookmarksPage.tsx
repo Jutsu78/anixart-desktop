@@ -18,6 +18,7 @@ import type { Release } from '@shared/types/release'
 import { CatalogGrid } from '../components/CatalogGrid'
 import { CollectionCard } from '../components/CollectionCard'
 import { ContinueBanner } from '../components/ContinueBanner'
+import type { WatchInitialSelection } from '../components/WatchModal'
 import {
   useBookmarkList,
   useFavoriteCollections,
@@ -36,6 +37,7 @@ interface BookmarksPageProps {
   onOpenAuth: () => void
   onSelectRelease: (release: Release) => void
   onOpenReleaseById: (releaseId: number) => void
+  onContinueRelease: (releaseId: number, selection: WatchInitialSelection) => void
   onSelectRandomRelease: (release: Release) => void
   onOpenCollection: (collectionId: number) => void
   onOpenCollectionsCatalog: () => void
@@ -243,6 +245,7 @@ export function BookmarksPage({
   onOpenAuth,
   onSelectRelease,
   onOpenReleaseById,
+  onContinueRelease,
   onSelectRandomRelease,
   onOpenCollection,
   onOpenCollectionsCatalog
@@ -409,7 +412,7 @@ export function BookmarksPage({
       </header>
 
       <div className="flex-1 overflow-y-auto px-6 py-5">
-        <ContinueBanner onOpenRelease={onOpenReleaseById} />
+        <ContinueBanner onOpenRelease={onOpenReleaseById} onContinueRelease={onContinueRelease} />
 
         {isListTab || isFavoritesTab ? (
           <CatalogGrid

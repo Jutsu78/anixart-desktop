@@ -1731,7 +1731,7 @@ export function VideoPlayerModal({
                 : 'pointer-events-none opacity-0'
             }`}
           >
-            <div className="space-y-1.5">
+            <div className="relative z-10 space-y-1.5">
               <div className="flex items-center justify-between text-xs font-medium tabular-nums text-zinc-200">
                 <span>{formatPlayerTime(currentTime)}</span>
                 <span>{formatPlayerTime(duration)}</span>
@@ -1800,7 +1800,7 @@ export function VideoPlayerModal({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="relative z-30 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <div className="relative">
                   <button
@@ -1816,7 +1816,7 @@ export function VideoPlayerModal({
                   </button>
 
                   {speedMenuOpen && (
-                    <div className="absolute bottom-full left-0 mb-2 w-28 rounded-2xl border border-white/12 bg-[#141417]/95 p-1.5 shadow-2xl backdrop-blur-md">
+                    <div className="absolute bottom-full left-0 z-40 mb-16 w-28 rounded-2xl border border-white/12 bg-[#141417]/95 p-1.5 shadow-2xl backdrop-blur-md">
                       {SPEED_OPTIONS.map((rate) => (
                         <button
                           key={rate}
@@ -1849,7 +1849,7 @@ export function VideoPlayerModal({
                     </button>
 
                     {qualityMenuOpen && (
-                      <div className="absolute bottom-full left-0 mb-2 w-44 rounded-2xl border border-white/12 bg-[#141417]/95 p-1.5 shadow-2xl backdrop-blur-md">
+                      <div className="absolute bottom-full left-0 z-40 mb-16 w-44 rounded-2xl border border-white/12 bg-[#141417]/95 p-1.5 shadow-2xl backdrop-blur-md">
                         {[...streams].reverse().map((stream) => (
                           <button
                             key={stream.url}

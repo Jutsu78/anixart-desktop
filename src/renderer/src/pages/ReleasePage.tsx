@@ -62,6 +62,7 @@ import {
 interface ReleasePageProps {
   releaseId: number
   isAuthenticated: boolean
+  autoContinueSelection?: WatchInitialSelection | null
   onOpenAuth: () => void
   onBack: () => void
   onOpenRelease: (releaseId: number) => void
@@ -70,6 +71,56 @@ interface ReleasePageProps {
   onSelectGenre: (genre: string) => void
   onRollRandom?: () => void
   isRollingRandom?: boolean
+}
+
+interface ServerLastViewInfo {
+  position: number | null
+  episodeName: string | null
+  typeId?: number
+  typeName?: string
+  sourceId?: number
+  sourceName?: string
+}
+
+function extractServerLastView(release: Release): ServerLastViewInfo | null {
+  const ep = release.last_view_episode
+  const position =
+    typeof ep?.position === 'number' && Number.isFinite(ep.position) ? ep.position : null
+  const rawSource = ep?.source && typeof ep.source === 'object' ? ep.source : null
+  const rawType = rawSource?.type && typeof rawSource.type === 'object' ? rawSource.type : null
+  const typeId =
+    typeof rawType?.id === 'number'
+      ? rawType.id
+      : typeof rawSource?.type === 'number'
+        ? rawSource.type
+        : undefined
+  const typeName = rawType?.name?.trim() || release.last_view_episode_type_name?.trim() || undefined
+  const sourceId =
+    typeof rawSource?.id === 'number'
+      ? rawSource.id
+      : typeof ep?.sourceId === 'number'
+        ? ep.sourceId
+        : typeof ep?.source === 'number'
+          ? ep.source
+          : undefined
+  const sourceName = rawSource?.name?.trim() || undefined
+  const episodeName =
+    ep?.name?.trim() ||
+    release.last_view_episode_name?.trim() ||
+    (position !== null ? `${position} серия` : null)
+
+  if (position === null && !episodeName) {
+    return null
+  }
+
+  return {
+    position,
+    episodeName,
+    typeId,
+    typeName,
+    sourceId,
+    sourceName
+  }
 }
 
 const LIST_STATUS_MENU = [
@@ -312,6 +363,7 @@ function ReleaseVideoCard({ video, fallbackTitle }: ReleaseVideoCardProps): Reac
 export function ReleasePage({
   releaseId,
   isAuthenticated,
+  autoContinueSelection,
   onOpenAuth,
   onBack,
   onOpenRelease,
@@ -329,9 +381,9 @@ export function ReleasePage({
   const [collectionsModalOpen, setCollectionsModalOpen] = useState(false)
   const [guestHint, setGuestHint] = useState<string | null>(null)
   const [activeVideoCategoryId, setActiveVideoCategoryId] = useState<number | null>(null)
-  const [watchOpen, setWatchOpen] = useState(false)
+  const [watchOpen, setWatchOpen] = useState(() => Boolean(autoContinueSelection))
   const [watchInitialSelection, setWatchInitialSelection] = useState<WatchInitialSelection | null>(
-    null
+    () => autoContinueSelection ?? null
   )
 
   const commentsRef = useRef<HTMLDivElement | null>(null)
@@ -479,7 +531,19 @@ export function ReleasePage({
   const isLongDescription = description.length > 320
   const playbackSettings = playbackSettingsQuery.data ?? FALLBACK_PLAYBACK_SETTINGS
   const lastEpisode = playbackStateQuery.data?.lastEpisode ?? null
-  const showContinueButton = Boolean(lastEpisode && playbackSettings.continueFromLast)
+  const serverLastView = extractServerLastView(release)
+  const canContinueFromServer = Boolean(
+    !lastEpisode &&
+    isAuthenticated &&
+    serverLastView &&
+    (serverLastView.typeId !== undefined || serverLastView.typeName !== undefined)
+  )
+  const showContinueButton = Boolean(
+    playbackSettings.continueFromLast && (lastEpisode || canContinueFromServer)
+  )
+  const continueSubtitle = lastEpisode
+    ? `${lastEpisode.name}${lastEpisode.timeSec > 0 ? ` • ${formatPlayerTime(lastEpisode.timeSec)}` : ''}`
+    : (serverLastView?.episodeName ?? '')
 
   const handleOpenWatch = (): void => {
     if (showContinueButton && lastEpisode) {
@@ -487,7 +551,16 @@ export function ReleasePage({
         typeId: lastEpisode.typeId,
         typeName: lastEpisode.typeName,
         sourceId: lastEpisode.sourceId,
-        sourceName: lastEpisode.sourceName
+        sourceName: lastEpisode.sourceName,
+        focusPosition: lastEpisode.position
+      })
+    } else if (showContinueButton && canContinueFromServer && serverLastView) {
+      setWatchInitialSelection({
+        typeId: serverLastView.typeId,
+        typeName: serverLastView.typeName,
+        sourceId: serverLastView.sourceId,
+        sourceName: serverLastView.sourceName,
+        focusPosition: serverLastView.position ?? undefined
       })
     } else {
       setWatchInitialSelection(null)
@@ -612,15 +685,14 @@ export function ReleasePage({
                       className="flex flex-1 cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[#EAEAEA] px-6 py-3 text-sm font-semibold text-[#111113] shadow-lg transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Play className="h-4 w-4 shrink-0 fill-current" />
-                      {showContinueButton && lastEpisode ? (
+                      {showContinueButton ? (
                         <span className="flex flex-wrap items-center justify-center gap-x-2">
                           <span>Продолжить</span>
-                          <span className="text-xs font-medium text-[#111113]/70">
-                            {lastEpisode.name}
-                            {lastEpisode.timeSec > 0
-                              ? ` • ${formatPlayerTime(lastEpisode.timeSec)}`
-                              : ''}
-                          </span>
+                          {continueSubtitle && (
+                            <span className="text-xs font-medium text-[#111113]/70">
+                              {continueSubtitle}
+                            </span>
+                          )}
                         </span>
                       ) : (
                         <span>{release.is_play_disabled ? 'Просмотр недоступен' : 'Смотреть'}</span>
@@ -1048,6 +1120,7 @@ export function ReleasePage({
         releaseTitle={title}
         isAuthenticated={isAuthenticated}
         initialSelection={watchInitialSelection}
+        serverLastViewPosition={serverLastView?.position ?? null}
         onClose={() => {
           setWatchOpen(false)
           setWatchInitialSelection(null)
