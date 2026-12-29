@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import { IPC_CHANNELS, type AnixartApi } from '@shared/ipc'
 import type { BookmarkListStatus, BookmarkSort } from '@shared/types/auth'
+import type { CollectionSort, CreateCollectionPayload } from '@shared/types/discover'
 import type { PlaybackSettings, SaveProgressPayload } from '@shared/types/player'
 import type { PrivacyField, PrivacyLevel, ProfileSocialEditPayload } from '@shared/types/profile'
 import type { ReleaseCommentSort, ReleaseFilterRequest } from '@shared/types/release'
@@ -26,6 +27,32 @@ const anixart: AnixartApi = {
     ipcRenderer.invoke(IPC_CHANNELS.CATALOG_FILTER, page, filter),
   searchReleases: (page: number, query: string, searchBy?: number) =>
     ipcRenderer.invoke(IPC_CHANNELS.CATALOG_SEARCH, page, query, searchBy),
+  getDiscoverHub: () => ipcRenderer.invoke(IPC_CHANNELS.DISCOVER_HUB),
+  getDiscoverWatching: (page: number) => ipcRenderer.invoke(IPC_CHANNELS.DISCOVER_WATCHING, page),
+  getDiscoverRecommendations: (page: number, previousPage?: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DISCOVER_RECOMMENDATIONS, page, previousPage),
+  getSchedule: () => ipcRenderer.invoke(IPC_CHANNELS.SCHEDULE_GET),
+  getRandomRelease: () => ipcRenderer.invoke(IPC_CHANNELS.RELEASE_RANDOM),
+  getCollectionHub: () => ipcRenderer.invoke(IPC_CHANNELS.COLLECTION_HUB),
+  getCollections: (page: number, sort?: CollectionSort, previousPage?: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.COLLECTION_ALL, page, sort, previousPage),
+  searchCollections: (page: number, query: string, searchBy?: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.COLLECTION_SEARCH, page, query, searchBy),
+  getCollectionDetails: (id: number) => ipcRenderer.invoke(IPC_CHANNELS.COLLECTION_GET, id),
+  getCollectionReleases: (id: number, page: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.COLLECTION_RELEASES, id, page),
+  toggleCollectionFavorite: (id: number, isFavorite: boolean) =>
+    ipcRenderer.invoke(IPC_CHANNELS.COLLECTION_TOGGLE_FAVORITE, id, isFavorite),
+  createCollection: (payload: CreateCollectionPayload) =>
+    ipcRenderer.invoke(IPC_CHANNELS.COLLECTION_CREATE, payload),
+  getReleaseCollections: (releaseId: number, page: number, sort?: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.COLLECTION_BY_RELEASE, releaseId, page, sort),
+  getMyCollectionsForRelease: (releaseId: number, page: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.COLLECTION_MY_BY_RELEASE, releaseId, page),
+  addReleaseToMyCollection: (collectionId: number, releaseId: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.COLLECTION_MY_RELEASE_ADD, collectionId, releaseId),
+  removeReleaseFromMyCollection: (collectionId: number, releaseId: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.COLLECTION_MY_RELEASE_REMOVE, collectionId, releaseId),
   getRelease: (id: number) => ipcRenderer.invoke(IPC_CHANNELS.RELEASE_GET, id),
   getRelatedReleases: (relatedId: number, page: number) =>
     ipcRenderer.invoke(IPC_CHANNELS.RELEASE_RELATED, relatedId, page),

@@ -10,6 +10,16 @@ import type {
   SignInResponse
 } from '@shared/types/auth'
 import type {
+  CollectionDetailsResponse,
+  CollectionHubResponse,
+  CollectionReleaseActionResponse,
+  CollectionSort,
+  CreateCollectionPayload,
+  CreateCollectionResponse,
+  DiscoverHubResponse,
+  ScheduleResponse
+} from '@shared/types/discover'
+import type {
   EpisodeSourcesResponse,
   EpisodesResponse,
   EpisodeTypesResponse
@@ -595,6 +605,181 @@ export class AnixartClient {
       method: 'POST',
       body: filter
     })
+  }
+
+  getDiscoverHub(): Promise<DiscoverHubResponse> {
+    return this.request<DiscoverHubResponse>(ANIXART_ENDPOINTS.discoverHub, {
+      method: 'GET',
+      query: {
+        recommendations_previous_page: -1,
+        collections_previous_page: -1
+      }
+    })
+  }
+
+  getDiscoverWatching(page: number): Promise<AnixartPageableResponse<Release>> {
+    return this.request<AnixartPageableResponse<Release>>(
+      ANIXART_ENDPOINTS.discoverWatching(page),
+      {
+        method: 'POST',
+        body: {}
+      }
+    )
+  }
+
+  getDiscoverRecommendations(
+    page: number,
+    previousPage = -1
+  ): Promise<AnixartPageableResponse<Release>> {
+    return this.request<AnixartPageableResponse<Release>>(
+      ANIXART_ENDPOINTS.discoverRecommendations(page),
+      {
+        method: 'POST',
+        query: { previous_page: previousPage },
+        body: {}
+      }
+    )
+  }
+
+  getSchedule(): Promise<ScheduleResponse> {
+    return this.request<ScheduleResponse>(ANIXART_ENDPOINTS.schedule, {
+      method: 'GET'
+    })
+  }
+
+  getRandomRelease(): Promise<ReleaseDetailsResponse> {
+    return this.request<ReleaseDetailsResponse>(ANIXART_ENDPOINTS.releaseRandom, {
+      method: 'GET'
+    })
+  }
+
+  getCollectionHub(): Promise<CollectionHubResponse> {
+    return this.request<CollectionHubResponse>(ANIXART_ENDPOINTS.collectionHub, {
+      method: 'GET'
+    })
+  }
+
+  getCollections(
+    page: number,
+    sort: CollectionSort = 3,
+    previousPage = -1
+  ): Promise<AnixartPageableResponse<CollectionItem>> {
+    return this.request<AnixartPageableResponse<CollectionItem>>(
+      ANIXART_ENDPOINTS.collectionsAll(page),
+      {
+        method: 'GET',
+        query: {
+          sort,
+          previous_page: previousPage,
+          where: 1
+        }
+      }
+    )
+  }
+
+  searchCollections(
+    page: number,
+    query: string,
+    searchBy = 0
+  ): Promise<AnixartPageableResponse<CollectionItem>> {
+    return this.request<AnixartPageableResponse<CollectionItem>>(
+      ANIXART_ENDPOINTS.searchCollections(page),
+      {
+        method: 'POST',
+        body: { query, searchBy }
+      }
+    )
+  }
+
+  getCollectionDetails(id: number): Promise<CollectionDetailsResponse> {
+    return this.request<CollectionDetailsResponse>(ANIXART_ENDPOINTS.collectionDetails(id), {
+      method: 'GET'
+    })
+  }
+
+  getCollectionReleases(id: number, page: number): Promise<AnixartPageableResponse<Release>> {
+    return this.request<AnixartPageableResponse<Release>>(
+      ANIXART_ENDPOINTS.collectionReleases(id, page),
+      {
+        method: 'GET'
+      }
+    )
+  }
+
+  addFavoriteCollection(id: number): Promise<AnixartResponse> {
+    return this.request<AnixartResponse>(ANIXART_ENDPOINTS.collectionFavoriteAdd(id), {
+      method: 'GET'
+    })
+  }
+
+  removeFavoriteCollection(id: number): Promise<AnixartResponse> {
+    return this.request<AnixartResponse>(ANIXART_ENDPOINTS.collectionFavoriteDelete(id), {
+      method: 'GET'
+    })
+  }
+
+  createCollection(payload: CreateCollectionPayload): Promise<CreateCollectionResponse> {
+    return this.request<CreateCollectionResponse>(ANIXART_ENDPOINTS.collectionMyCreate, {
+      method: 'POST',
+      body: {
+        title: payload.title,
+        description: payload.description,
+        is_private: payload.is_private,
+        releases: payload.releases ?? []
+      }
+    })
+  }
+
+  getReleaseCollections(
+    releaseId: number,
+    page: number,
+    sort = 1
+  ): Promise<AnixartPageableResponse<CollectionItem>> {
+    return this.request<AnixartPageableResponse<CollectionItem>>(
+      ANIXART_ENDPOINTS.collectionAllForRelease(releaseId, page),
+      {
+        method: 'GET',
+        query: { sort }
+      }
+    )
+  }
+
+  getMyCollectionsForRelease(
+    releaseId: number,
+    page: number
+  ): Promise<AnixartPageableResponse<CollectionItem>> {
+    return this.request<AnixartPageableResponse<CollectionItem>>(
+      ANIXART_ENDPOINTS.collectionMyForRelease(releaseId, page),
+      {
+        method: 'GET'
+      }
+    )
+  }
+
+  addReleaseToMyCollection(
+    collectionId: number,
+    releaseId: number
+  ): Promise<CollectionReleaseActionResponse> {
+    return this.request<CollectionReleaseActionResponse>(
+      ANIXART_ENDPOINTS.collectionMyReleaseAdd(collectionId),
+      {
+        method: 'GET',
+        query: { release_id: releaseId }
+      }
+    )
+  }
+
+  removeReleaseFromMyCollection(
+    collectionId: number,
+    releaseId: number
+  ): Promise<CollectionReleaseActionResponse> {
+    return this.request<CollectionReleaseActionResponse>(
+      ANIXART_ENDPOINTS.collectionMyReleaseRemove(collectionId),
+      {
+        method: 'GET',
+        query: { release_id: releaseId }
+      }
+    )
   }
 
   searchReleases(

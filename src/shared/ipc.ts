@@ -11,6 +11,16 @@ import type {
   CollectionItem
 } from './types/auth'
 import type {
+  CollectionDetailsResponse,
+  CollectionHubResponse,
+  CollectionReleaseActionResponse,
+  CollectionSort,
+  CreateCollectionPayload,
+  CreateCollectionResponse,
+  DiscoverHubResponse,
+  ScheduleResponse
+} from './types/discover'
+import type {
   EpisodeSourcesResponse,
   EpisodesResponse,
   EpisodeTypesResponse
@@ -61,6 +71,22 @@ export const IPC_CHANNELS = {
   BOOKMARKS_REMOVE_FROM_HISTORY: 'bookmarks:removeFromHistory',
   CATALOG_FILTER: 'catalog:filter',
   CATALOG_SEARCH: 'catalog:search',
+  DISCOVER_HUB: 'discover:hub',
+  DISCOVER_WATCHING: 'discover:watching',
+  DISCOVER_RECOMMENDATIONS: 'discover:recommendations',
+  SCHEDULE_GET: 'schedule:get',
+  RELEASE_RANDOM: 'release:random',
+  COLLECTION_HUB: 'collection:hub',
+  COLLECTION_ALL: 'collection:all',
+  COLLECTION_SEARCH: 'collection:search',
+  COLLECTION_GET: 'collection:get',
+  COLLECTION_RELEASES: 'collection:releases',
+  COLLECTION_TOGGLE_FAVORITE: 'collection:toggleFavorite',
+  COLLECTION_CREATE: 'collection:create',
+  COLLECTION_BY_RELEASE: 'collection:byRelease',
+  COLLECTION_MY_BY_RELEASE: 'collection:myByRelease',
+  COLLECTION_MY_RELEASE_ADD: 'collection:myReleaseAdd',
+  COLLECTION_MY_RELEASE_REMOVE: 'collection:myReleaseRemove',
   RELEASE_GET: 'release:get',
   RELEASE_RELATED: 'release:related',
   RELEASE_COMMENTS: 'release:comments',
@@ -136,6 +162,51 @@ export interface AnixartApi {
     query: string,
     searchBy?: number
   ) => Promise<IpcResult<AnixartPageableResponse<Release>>>
+  getDiscoverHub: () => Promise<IpcResult<DiscoverHubResponse>>
+  getDiscoverWatching: (page: number) => Promise<IpcResult<AnixartPageableResponse<Release>>>
+  getDiscoverRecommendations: (
+    page: number,
+    previousPage?: number
+  ) => Promise<IpcResult<AnixartPageableResponse<Release>>>
+  getSchedule: () => Promise<IpcResult<ScheduleResponse>>
+  getRandomRelease: () => Promise<IpcResult<ReleaseDetailsResponse>>
+  getCollectionHub: () => Promise<IpcResult<CollectionHubResponse>>
+  getCollections: (
+    page: number,
+    sort?: CollectionSort,
+    previousPage?: number
+  ) => Promise<IpcResult<AnixartPageableResponse<CollectionItem>>>
+  searchCollections: (
+    page: number,
+    query: string,
+    searchBy?: number
+  ) => Promise<IpcResult<AnixartPageableResponse<CollectionItem>>>
+  getCollectionDetails: (id: number) => Promise<IpcResult<CollectionDetailsResponse>>
+  getCollectionReleases: (
+    id: number,
+    page: number
+  ) => Promise<IpcResult<AnixartPageableResponse<Release>>>
+  toggleCollectionFavorite: (id: number, isFavorite: boolean) => Promise<IpcResult<AnixartResponse>>
+  createCollection: (
+    payload: CreateCollectionPayload
+  ) => Promise<IpcResult<CreateCollectionResponse>>
+  getReleaseCollections: (
+    releaseId: number,
+    page: number,
+    sort?: number
+  ) => Promise<IpcResult<AnixartPageableResponse<CollectionItem>>>
+  getMyCollectionsForRelease: (
+    releaseId: number,
+    page: number
+  ) => Promise<IpcResult<AnixartPageableResponse<CollectionItem>>>
+  addReleaseToMyCollection: (
+    collectionId: number,
+    releaseId: number
+  ) => Promise<IpcResult<CollectionReleaseActionResponse>>
+  removeReleaseFromMyCollection: (
+    collectionId: number,
+    releaseId: number
+  ) => Promise<IpcResult<CollectionReleaseActionResponse>>
   getRelease: (id: number) => Promise<IpcResult<ReleaseDetailsResponse>>
   getRelatedReleases: (
     relatedId: number,

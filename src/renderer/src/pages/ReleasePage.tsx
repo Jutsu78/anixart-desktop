@@ -13,17 +13,20 @@ import {
   Film,
   FolderPlus,
   Info,
+  Loader2,
   MessageSquare,
   Mic,
   PauseCircle,
   Play,
   Plus,
   RefreshCw,
+  Shuffle,
   Star,
   XCircle
 } from 'lucide-react'
 import type { BookmarkListStatus } from '@shared/types/auth'
 import type { Release, ReleaseVideo } from '@shared/types/release'
+import { ReleaseCollectionsModal } from '../components/CollectionModals'
 import { ReleaseComments } from '../components/ReleaseComments'
 import { ReleaseFranchise } from '../components/ReleaseFranchise'
 import { ReleaseRatingsLists } from '../components/ReleaseRatingsLists'
@@ -63,7 +66,10 @@ interface ReleasePageProps {
   onBack: () => void
   onOpenRelease: (releaseId: number) => void
   onOpenProfile: (profileId: number) => void
+  onOpenCollection: (collectionId: number) => void
   onSelectGenre: (genre: string) => void
+  onRollRandom?: () => void
+  isRollingRandom?: boolean
 }
 
 const LIST_STATUS_MENU = [
@@ -310,13 +316,17 @@ export function ReleasePage({
   onBack,
   onOpenRelease,
   onOpenProfile,
-  onSelectGenre
+  onOpenCollection,
+  onSelectGenre,
+  onRollRandom,
+  isRollingRandom = false
 }: ReleasePageProps): React.JSX.Element {
   const [posterLoaded, setPosterLoaded] = useState(false)
   const [posterError, setPosterError] = useState(false)
   const [descExpanded, setDescExpanded] = useState(false)
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
   const [statusMenuOpen, setStatusMenuOpen] = useState(false)
+  const [collectionsModalOpen, setCollectionsModalOpen] = useState(false)
   const [guestHint, setGuestHint] = useState<string | null>(null)
   const [activeVideoCategoryId, setActiveVideoCategoryId] = useState<number | null>(null)
   const [watchOpen, setWatchOpen] = useState(false)
@@ -720,9 +730,7 @@ export function ReleasePage({
 
                     <button
                       type="button"
-                      onClick={() =>
-                        triggerGuestHint('Добавление в коллекции доступно после входа в аккаунт.')
-                      }
+                      onClick={() => setCollectionsModalOpen(true)}
                       className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-white/[0.08] bg-[#18181B]/90 px-3 py-2.5 text-center transition-colors hover:bg-[#222226]"
                     >
                       <FolderPlus className="h-4 w-4 text-zinc-300" />
@@ -1045,6 +1053,31 @@ export function ReleasePage({
           setWatchInitialSelection(null)
         }}
       />
+
+      <ReleaseCollectionsModal
+        open={collectionsModalOpen}
+        releaseId={release.id}
+        isAuthenticated={isAuthenticated}
+        onClose={() => setCollectionsModalOpen(false)}
+        onOpenAuth={onOpenAuth}
+        onOpenCollection={onOpenCollection}
+      />
+
+      {onRollRandom && (
+        <button
+          type="button"
+          disabled={isRollingRandom}
+          onClick={onRollRandom}
+          className="fixed right-6 bottom-6 z-40 inline-flex cursor-pointer items-center gap-2.5 rounded-2xl bg-[#4A4259] px-5 py-3.5 text-sm font-semibold text-white shadow-xl transition-colors hover:bg-[#5A506B] disabled:opacity-70"
+        >
+          {isRollingRandom ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Shuffle className="h-4 w-4" />
+          )}
+          <span>Ещё случайный</span>
+        </button>
+      )}
     </div>
   )
 }

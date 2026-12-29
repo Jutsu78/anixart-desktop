@@ -3,7 +3,6 @@ import {
   AlertCircle,
   ArrowLeft,
   Award,
-  Bookmark,
   Check,
   ChevronRight,
   Copy,
@@ -11,7 +10,6 @@ import {
   Eye,
   Film,
   History,
-  Layers,
   Loader2,
   MoreVertical,
   Pencil,
@@ -26,6 +24,7 @@ import {
 import type { CollectionItem } from '@shared/types/auth'
 import type { ProfileBadge, ProfileBadgeSection, ProfileDetails } from '@shared/types/profile'
 import type { Release, ReleaseComment, ReleaseVideo } from '@shared/types/release'
+import { CollectionCard } from '../components/CollectionCard'
 import { FriendsModal, LoginHistoryModal } from '../components/ProfileModals'
 import { ProfileStatsTab } from '../components/ProfileStatsTab'
 import {
@@ -90,6 +89,7 @@ interface ProfilePageProps {
   onOpenEditProfile: () => void
   onOpenRelease: (releaseId: number) => void
   onOpenProfile: (profileId: number) => void
+  onOpenCollection: (collectionId: number) => void
   onOpenBookmarks: (tab?: BookmarksTabId) => void
 }
 
@@ -181,58 +181,6 @@ function VoteCard({ release, onOpenRelease }: VoteCardProps): React.JSX.Element 
       </span>
       {votedDate && <span className="mt-0.5 text-[11px] text-zinc-500">{votedDate}</span>}
     </button>
-  )
-}
-
-interface ProfileCollectionCardProps {
-  collection: CollectionItem
-}
-
-function ProfileCollectionCard({ collection }: ProfileCollectionCardProps): React.JSX.Element {
-  const [coverError, setCoverError] = useState(false)
-
-  return (
-    <article className="flex flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#18181B] transition-colors hover:border-white/[0.15] hover:bg-[#222226]">
-      <div className="relative aspect-video w-full overflow-hidden bg-[#222226]">
-        {collection.image && !coverError ? (
-          <img
-            src={collection.image}
-            alt={collection.title}
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            onError={() => setCoverError(true)}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center text-zinc-600">
-            <Layers className="h-8 w-8" />
-          </div>
-        )}
-        {collection.release_count != null && (
-          <span className="absolute right-2.5 bottom-2.5 rounded-full bg-black/75 px-2.5 py-0.5 text-[11px] font-medium text-zinc-100 backdrop-blur-sm">
-            {pluralize(collection.release_count, 'релиз', 'релиза', 'релизов')}
-          </span>
-        )}
-      </div>
-      <div className="flex flex-1 flex-col justify-between gap-2.5 p-4">
-        <div>
-          <h3 className="line-clamp-2 text-sm font-semibold text-white">{collection.title}</h3>
-          {collection.description?.trim() && (
-            <p className="mt-1 line-clamp-2 text-xs text-zinc-400">
-              {collection.description.trim()}
-            </p>
-          )}
-        </div>
-        <div className="flex items-center justify-between text-xs text-zinc-400">
-          <span>{formatUnixDate(collection.creation_date)}</span>
-          <span className="inline-flex items-center gap-1">
-            <Bookmark className="h-3 w-3" />
-            {collection.favorites_count}
-          </span>
-        </div>
-      </div>
-    </article>
   )
 }
 
@@ -744,6 +692,7 @@ export function ProfilePage({
   onOpenEditProfile,
   onOpenRelease,
   onOpenProfile,
+  onOpenCollection,
   onOpenBookmarks
 }: ProfilePageProps): React.JSX.Element {
   const [activeTab, setActiveTab] = useState<ProfileTabId>('stats')
@@ -1360,7 +1309,11 @@ export function ProfilePage({
               <div className="space-y-5">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                   {collections.map((collection) => (
-                    <ProfileCollectionCard key={collection.id} collection={collection} />
+                    <CollectionCard
+                      key={collection.id}
+                      collection={collection}
+                      onSelect={onOpenCollection}
+                    />
                   ))}
                 </div>
                 {collectionsQuery.hasNextPage && (

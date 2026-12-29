@@ -59,6 +59,27 @@ export const ANIXART_ENDPOINTS = {
   favoriteCollections: (page: number): string => `/collectionFavorite/all/${page}`,
   filterReleases: (page: number): string => `/filter/${page}`,
   searchReleases: (page: number): string => `/search/releases/${page}`,
+  discoverHub: '/discover/hub',
+  discoverWatching: (page: number): string => `/discover/watching/${page}`,
+  discoverRecommendations: (page: number): string => `/discover/recommendations/${page}`,
+  schedule: '/schedule',
+  releaseRandom: '/release/random',
+  collectionHub: '/collection/hub',
+  collectionsAll: (page: number): string => `/collection/all/${page}`,
+  searchCollections: (page: number): string => `/search/collections/${page}`,
+  collectionDetails: (id: number): string => `/collection/${id}`,
+  collectionReleases: (id: number, page: number): string => `/collection/${id}/releases/${page}`,
+  collectionFavoriteAdd: (id: number): string => `/collectionFavorite/add/${id}`,
+  collectionFavoriteDelete: (id: number): string => `/collectionFavorite/delete/${id}`,
+  collectionMyCreate: '/collectionMy/create',
+  collectionAllForRelease: (releaseId: number, page: number): string =>
+    `/collection/all/release/${releaseId}/${page}`,
+  collectionMyForRelease: (releaseId: number, page: number): string =>
+    `/collectionMy/all/release/${releaseId}/${page}`,
+  collectionMyReleaseAdd: (collectionId: number): string =>
+    `/collectionMy/release/add/${collectionId}`,
+  collectionMyReleaseRemove: (collectionId: number): string =>
+    `/collectionMy/release/remove/${collectionId}`,
   release: (id: number): string => `/release/${id}`,
   releaseVoteAdd: (releaseId: number, vote: number): string =>
     `/release/vote/add/${releaseId}/${vote}`,

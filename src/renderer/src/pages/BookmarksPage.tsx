@@ -11,12 +11,12 @@ import {
   RefreshCw,
   Shuffle,
   Star,
-  Trash2,
-  User
+  Trash2
 } from 'lucide-react'
 import type { BookmarkListStatus, BookmarkSort, CollectionItem } from '@shared/types/auth'
 import type { Release } from '@shared/types/release'
 import { CatalogGrid } from '../components/CatalogGrid'
+import { CollectionCard } from '../components/CollectionCard'
 import {
   useBookmarkList,
   useFavoriteCollections,
@@ -26,7 +26,7 @@ import {
 } from '../hooks/useBookmarks'
 import { flattenUniqueReleases } from '../hooks/useCatalog'
 import { BOOKMARK_STATUS_STYLES, type BookmarkStatusId } from '../styles/theme'
-import { formatHistoryTime, pluralize } from '../utils/format'
+import { formatHistoryTime } from '../utils/format'
 
 interface BookmarksPageProps {
   isAuthenticated: boolean
@@ -34,6 +34,9 @@ interface BookmarksPageProps {
   onSelectTab: (tab: BookmarksTabId) => void
   onOpenAuth: () => void
   onSelectRelease: (release: Release) => void
+  onSelectRandomRelease: (release: Release) => void
+  onOpenCollection: (collectionId: number) => void
+  onOpenCollectionsCatalog: () => void
 }
 
 export type BookmarksTabId =
@@ -231,84 +234,15 @@ function HistoryCard({
   )
 }
 
-interface CollectionCardProps {
-  collection: CollectionItem
-}
-
-function CollectionCard({ collection }: CollectionCardProps): React.JSX.Element {
-  const [coverError, setCoverError] = useState(false)
-  const [avatarError, setAvatarError] = useState(false)
-
-  return (
-    <article className="flex flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#18181B] transition-colors hover:border-white/[0.15] hover:bg-[#222226]">
-      <div className="relative aspect-video w-full overflow-hidden bg-[#222226]">
-        {collection.image && !coverError ? (
-          <img
-            src={collection.image}
-            alt={collection.title}
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            onError={() => setCoverError(true)}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center text-zinc-600">
-            <Layers className="h-8 w-8" />
-          </div>
-        )}
-
-        {collection.release_count != null && (
-          <span className="absolute right-2.5 bottom-2.5 rounded-full bg-black/75 px-2.5 py-0.5 text-[11px] font-medium text-zinc-100 backdrop-blur-sm">
-            {pluralize(collection.release_count, 'релиз', 'релиза', 'релизов')}
-          </span>
-        )}
-      </div>
-
-      <div className="flex flex-1 flex-col justify-between gap-3 p-4">
-        <div>
-          <h3 className="line-clamp-2 text-sm font-semibold text-white">{collection.title}</h3>
-          {collection.description?.trim() && (
-            <p className="mt-1 line-clamp-2 text-xs text-zinc-400">
-              {collection.description.trim()}
-            </p>
-          )}
-        </div>
-
-        <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#222226] text-zinc-500">
-              {collection.creator?.avatar && !avatarError ? (
-                <img
-                  src={collection.creator.avatar}
-                  alt={collection.creator.login}
-                  referrerPolicy="no-referrer"
-                  onError={() => setAvatarError(true)}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <User className="h-3 w-3" />
-              )}
-            </div>
-            <span className="truncate">{collection.creator?.login || 'Автор'}</span>
-          </div>
-
-          <span className="inline-flex shrink-0 items-center gap-1 text-zinc-400">
-            <Bookmark className="h-3 w-3" />
-            {collection.favorites_count}
-          </span>
-        </div>
-      </div>
-    </article>
-  )
-}
-
 export function BookmarksPage({
   isAuthenticated,
   activeTab,
   onSelectTab,
   onOpenAuth,
-  onSelectRelease
+  onSelectRelease,
+  onSelectRandomRelease,
+  onOpenCollection,
+  onOpenCollectionsCatalog
 }: BookmarksPageProps): React.JSX.Element {
   const [sort, setSort] = useState<BookmarkSort>(1)
 
@@ -410,7 +344,7 @@ export function BookmarksPage({
       return
     }
     const index = Math.floor(Math.random() * listReleases.length)
-    onSelectRelease(listReleases[index])
+    onSelectRandomRelease(listReleases[index])
   }
 
   return (
@@ -599,12 +533,38 @@ export function BookmarksPage({
             <p className="mt-1.5 text-sm text-zinc-400">
               Добавляй понравившиеся коллекции в избранное, чтобы не потерять
             </p>
+            <button
+              type="button"
+              onClick={onOpenCollectionsCatalog}
+              className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#EAEAEA] px-5 py-2 text-xs font-semibold text-[#111113] transition-colors hover:bg-white"
+            >
+              <Layers className="h-3.5 w-3.5" />
+              Перейти к коллекциям
+            </button>
           </div>
         ) : (
           <div className="space-y-6">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-zinc-400">
+                Избранных коллекций: {collections.length}
+              </span>
+              <button
+                type="button"
+                onClick={onOpenCollectionsCatalog}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/[0.1] bg-[#18181B] px-3.5 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-[#222226] hover:text-white"
+              >
+                <Layers className="h-3.5 w-3.5" />
+                Перейти к коллекциям
+              </button>
+            </div>
+
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {collections.map((collection) => (
-                <CollectionCard key={collection.id} collection={collection} />
+                <CollectionCard
+                  key={collection.id}
+                  collection={collection}
+                  onSelect={onOpenCollection}
+                />
               ))}
             </div>
 

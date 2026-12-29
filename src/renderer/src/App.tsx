@@ -6,18 +6,29 @@ import { FriendsModal } from './components/ProfileModals'
 import { Sidebar, type NavSection } from './components/Sidebar'
 import { countActiveFilterFields, type HomeTabId } from './constants/catalog'
 import { useAuthSession, useSignOut } from './hooks/useAuth'
+import { useRandomRelease } from './hooks/useDiscover'
 import { BookmarksPage, type BookmarksTabId } from './pages/BookmarksPage'
+import { CollectionDetailPage } from './pages/CollectionDetailPage'
+import { CollectionsPage } from './pages/CollectionsPage'
+import { DiscoverListPage } from './pages/DiscoverListPage'
+import { DiscoverPage } from './pages/DiscoverPage'
 import { EditProfilePage } from './pages/EditProfilePage'
 import { HomePage } from './pages/HomePage'
-import { PlaceholderPage } from './pages/PlaceholderPage'
+import { PopularPage } from './pages/PopularPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { ReleasePage } from './pages/ReleasePage'
+import { SchedulePage } from './pages/SchedulePage'
 import { SearchPage } from './pages/SearchPage'
 
 type OverlayView =
-  | { kind: 'release'; releaseId: number }
+  | { kind: 'release'; releaseId: number; isRandom?: boolean }
   | { kind: 'profile'; profileId: number }
   | { kind: 'edit-profile' }
+  | { kind: 'popular' }
+  | { kind: 'schedule' }
+  | { kind: 'collections' }
+  | { kind: 'collection'; collectionId: number }
+  | { kind: 'discover-list'; mode: 'watching' | 'recommendations' }
 
 function App(): React.JSX.Element {
   const [activeSection, setActiveSection] = useState<NavSection>('home')
@@ -32,19 +43,43 @@ function App(): React.JSX.Element {
 
   const sessionQuery = useAuthSession()
   const signOut = useSignOut()
+  const randomRelease = useRandomRelease()
+
   const session = sessionQuery.data
   const isAuthenticated = Boolean(session?.isAuthenticated)
   const currentUserId = session?.profileId ?? null
 
   const currentView = viewStack.length > 0 ? viewStack[viewStack.length - 1] : null
 
-  const handleOpenReleaseById = (releaseId: number): void => {
+  const handleOpenReleaseById = (releaseId: number, isRandom = false): void => {
     setViewStack((prev) => {
       const top = prev[prev.length - 1]
-      if (top?.kind === 'release' && top.releaseId === releaseId) {
+      if (
+        top?.kind === 'release' &&
+        top.releaseId === releaseId &&
+        Boolean(top.isRandom) === isRandom
+      ) {
         return prev
       }
-      return [...prev, { kind: 'release', releaseId }]
+      return [...prev, { kind: 'release', releaseId, isRandom }]
+    })
+  }
+
+  const handleRollRandom = (replaceTop: boolean): void => {
+    randomRelease.mutate(undefined, {
+      onSuccess: (res) => {
+        const nextId = res.release?.id
+        if (!nextId) {
+          return
+        }
+        setViewStack((prev) => {
+          const entry: OverlayView = { kind: 'release', releaseId: nextId, isRandom: true }
+          if (replaceTop && prev.length > 0) {
+            return [...prev.slice(0, -1), entry]
+          }
+          return [...prev, entry]
+        })
+      }
     })
   }
 
@@ -56,6 +91,20 @@ function App(): React.JSX.Element {
       }
       return [...prev, { kind: 'profile', profileId }]
     })
+  }
+
+  const handleOpenCollectionById = (collectionId: number): void => {
+    setViewStack((prev) => {
+      const top = prev[prev.length - 1]
+      if (top?.kind === 'collection' && top.collectionId === collectionId) {
+        return prev
+      }
+      return [...prev, { kind: 'collection', collectionId }]
+    })
+  }
+
+  const handlePushView = (view: OverlayView): void => {
+    setViewStack((prev) => [...prev, view])
   }
 
   const handleOpenEditProfile = (): void => {
@@ -74,6 +123,10 @@ function App(): React.JSX.Element {
 
   const handleSelectRelease = (release: Release): void => {
     handleOpenReleaseById(release.id)
+  }
+
+  const handleSelectRandomRelease = (release: Release): void => {
+    handleOpenReleaseById(release.id, true)
   }
 
   const handlePopView = (): void => {
@@ -149,9 +202,12 @@ function App(): React.JSX.Element {
             isAuthenticated={isAuthenticated}
             onOpenAuth={() => setIsAuthOpen(true)}
             onBack={handlePopView}
-            onOpenRelease={handleOpenReleaseById}
+            onOpenRelease={(id) => handleOpenReleaseById(id)}
             onOpenProfile={handleOpenProfileById}
+            onOpenCollection={handleOpenCollectionById}
             onSelectGenre={handleSelectGenre}
+            onRollRandom={currentView.isRandom ? () => handleRollRandom(true) : undefined}
+            isRollingRandom={randomRelease.isPending}
           />
         ) : currentView?.kind === 'profile' ? (
           <ProfilePage
@@ -163,12 +219,40 @@ function App(): React.JSX.Element {
             onBack={handlePopView}
             onOpenAuth={() => setIsAuthOpen(true)}
             onOpenEditProfile={handleOpenEditProfile}
-            onOpenRelease={handleOpenReleaseById}
+            onOpenRelease={(id) => handleOpenReleaseById(id)}
             onOpenProfile={handleOpenProfileById}
+            onOpenCollection={handleOpenCollectionById}
             onOpenBookmarks={handleOpenBookmarks}
           />
         ) : currentView?.kind === 'edit-profile' ? (
           <EditProfilePage session={session} onBack={handlePopView} onSignOut={handleSignOut} />
+        ) : currentView?.kind === 'popular' ? (
+          <PopularPage onBack={handlePopView} onSelectRelease={handleSelectRelease} />
+        ) : currentView?.kind === 'schedule' ? (
+          <SchedulePage onBack={handlePopView} onOpenRelease={(id) => handleOpenReleaseById(id)} />
+        ) : currentView?.kind === 'collections' ? (
+          <CollectionsPage
+            isAuthenticated={isAuthenticated}
+            onBack={handlePopView}
+            onOpenAuth={() => setIsAuthOpen(true)}
+            onOpenCollection={handleOpenCollectionById}
+          />
+        ) : currentView?.kind === 'collection' ? (
+          <CollectionDetailPage
+            key={`collection-${currentView.collectionId}`}
+            collectionId={currentView.collectionId}
+            isAuthenticated={isAuthenticated}
+            onBack={handlePopView}
+            onOpenAuth={() => setIsAuthOpen(true)}
+            onOpenRelease={(id) => handleOpenReleaseById(id)}
+            onOpenProfile={handleOpenProfileById}
+          />
+        ) : currentView?.kind === 'discover-list' ? (
+          <DiscoverListPage
+            mode={currentView.mode}
+            onBack={handlePopView}
+            onSelectRelease={handleSelectRelease}
+          />
         ) : activeSection === 'home' ? (
           <HomePage
             activeTab={activeHomeTab}
@@ -192,6 +276,9 @@ function App(): React.JSX.Element {
             onSelectTab={setBookmarksTab}
             onOpenAuth={() => setIsAuthOpen(true)}
             onSelectRelease={handleSelectRelease}
+            onSelectRandomRelease={handleSelectRandomRelease}
+            onOpenCollection={handleOpenCollectionById}
+            onOpenCollectionsCatalog={() => handlePushView({ kind: 'collections' })}
           />
         ) : activeSection === 'profile' ? (
           <ProfilePage
@@ -203,14 +290,28 @@ function App(): React.JSX.Element {
             onBack={handlePopView}
             onOpenAuth={() => setIsAuthOpen(true)}
             onOpenEditProfile={handleOpenEditProfile}
-            onOpenRelease={handleOpenReleaseById}
+            onOpenRelease={(id) => handleOpenReleaseById(id)}
             onOpenProfile={handleOpenProfileById}
+            onOpenCollection={handleOpenCollectionById}
             onOpenBookmarks={handleOpenBookmarks}
           />
         ) : (
-          <PlaceholderPage
-            title="Обзор"
-            description="Подборки, рекомендации и расписание онгоингов появятся в следующих обновлениях."
+          <DiscoverPage
+            isAuthenticated={isAuthenticated}
+            isRollingRandom={randomRelease.isPending}
+            onOpenAuth={() => setIsAuthOpen(true)}
+            onOpenRelease={(id) => handleOpenReleaseById(id)}
+            onOpenProfile={handleOpenProfileById}
+            onOpenCollection={handleOpenCollectionById}
+            onOpenPopular={() => handlePushView({ kind: 'popular' })}
+            onOpenSchedule={() => handlePushView({ kind: 'schedule' })}
+            onOpenCollections={() => handlePushView({ kind: 'collections' })}
+            onOpenFilter={() => setIsFilterOpen(true)}
+            onRollRandom={() => handleRollRandom(false)}
+            onOpenWatchingAll={() => handlePushView({ kind: 'discover-list', mode: 'watching' })}
+            onOpenRecommendationsAll={() =>
+              handlePushView({ kind: 'discover-list', mode: 'recommendations' })
+            }
           />
         )}
       </main>
