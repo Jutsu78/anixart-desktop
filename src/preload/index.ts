@@ -11,6 +11,7 @@ import type {
   ReleaseFilterRequest
 } from '@shared/types/release'
 import type { AppSettings, NotificationPrefKey } from '@shared/types/settings'
+import type { UpdaterState } from '@shared/types/updater'
 
 const anixart: AnixartApi = {
   getSession: () => ipcRenderer.invoke(IPC_CHANNELS.AUTH_GET_SESSION),
@@ -179,6 +180,18 @@ const anixart: AnixartApi = {
     ipcRenderer.on(IPC_CHANNELS.WINDOW_FULLSCREEN_CHANGED, listener)
     return () => {
       ipcRenderer.removeListener(IPC_CHANNELS.WINDOW_FULLSCREEN_CHANGED, listener)
+    }
+  },
+  getUpdaterState: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_GET_STATE),
+  checkForUpdates: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_CHECK),
+  installUpdateAndRestart: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_INSTALL_AND_RESTART),
+  onUpdaterStatusChanged: (callback: (state: UpdaterState) => void) => {
+    const listener = (_event: IpcRendererEvent, state: UpdaterState): void => {
+      callback(state)
+    }
+    ipcRenderer.on(IPC_CHANNELS.UPDATER_STATUS_CHANGED, listener)
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.UPDATER_STATUS_CHANGED, listener)
     }
   }
 }

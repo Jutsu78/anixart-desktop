@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import type { AuthSessionState } from '@shared/types/auth'
 import type { AppIconId } from '@shared/types/settings'
+import { useUpdater } from '../hooks/useUpdater'
 import { EASE_OUT_EXPO, PILL_SPRING } from '../utils/motion'
 import { AppLogo } from './AppLogo'
 
@@ -58,6 +59,11 @@ export function Sidebar({
 }: SidebarProps): React.JSX.Element {
   const [menuOpen, setMenuOpen] = useState(false)
   const [avatarError, setAvatarError] = useState(false)
+  const { state: updaterState } = useUpdater()
+
+  const hasUpdateBadge =
+    updaterState.status === 'downloading' || updaterState.status === 'downloaded'
+  const isUpdateDownloaded = updaterState.status === 'downloaded'
 
   const isAuthenticated = Boolean(session?.isAuthenticated)
   const profile = session?.profile ?? null
@@ -107,6 +113,18 @@ export function Sidebar({
               )}
               <Icon className="relative z-10 h-[18px] w-[18px] shrink-0" />
               {!compact && <span className="relative z-10 truncate">{item.label}</span>}
+              {item.id === 'settings' && hasUpdateBadge && (
+                <span
+                  title={
+                    isUpdateDownloaded ? 'Обновление готово к установке' : 'Загрузка обновления'
+                  }
+                  className={`z-10 h-2 w-2 shrink-0 rounded-full ${
+                    isUpdateDownloaded
+                      ? 'bg-[#4CAF50] shadow-[0_0_8px_rgba(76,175,80,0.7)]'
+                      : 'animate-pulse bg-sky-400'
+                  } ${compact ? 'absolute top-2 right-2' : 'ml-auto'}`}
+                />
+              )}
             </button>
           )
         })}

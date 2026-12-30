@@ -71,6 +71,7 @@ import type {
   StorageStats,
   UpdateCheckResult
 } from './types/settings'
+import type { UpdaterState } from './types/updater'
 
 export const IPC_CHANNELS = {
   AUTH_GET_SESSION: 'auth:getSession',
@@ -162,7 +163,11 @@ export const IPC_CHANNELS = {
   SETTINGS_CHECK_UPDATES: 'settings:checkUpdates',
   WINDOW_SET_PLAYER_OVERLAY_MODE: 'window:setPlayerOverlayMode',
   WINDOW_IS_FULLSCREEN: 'window:isFullscreen',
-  WINDOW_FULLSCREEN_CHANGED: 'window:fullscreenChanged'
+  WINDOW_FULLSCREEN_CHANGED: 'window:fullscreenChanged',
+  UPDATER_GET_STATE: 'updater:getState',
+  UPDATER_CHECK: 'updater:check',
+  UPDATER_INSTALL_AND_RESTART: 'updater:installAndRestart',
+  UPDATER_STATUS_CHANGED: 'updater:statusChanged'
 } as const
 
 export interface AnixartApi {
@@ -377,4 +382,8 @@ export interface AnixartApi {
   setPlayerOverlayMode: (active: boolean) => Promise<IpcResult<{ active: boolean }>>
   isWindowFullscreen: () => Promise<IpcResult<{ isFullscreen: boolean }>>
   onWindowFullscreenChange: (callback: (isFullscreen: boolean) => void) => () => void
+  getUpdaterState: () => Promise<IpcResult<UpdaterState>>
+  checkForUpdates: () => Promise<IpcResult<UpdaterState>>
+  installUpdateAndRestart: () => Promise<IpcResult<{ launched: boolean }>>
+  onUpdaterStatusChanged: (callback: (state: UpdaterState) => void) => () => void
 }

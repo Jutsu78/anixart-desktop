@@ -9,6 +9,7 @@ import { registerIpcHandlers } from './ipc/register'
 import { loadAuthSession } from './services/authStore'
 import { applyAlternativeConnectionMode } from './services/connectionManager'
 import { getAppSettings } from './services/settingsStore'
+import { initAutoUpdater, scheduleStartupUpdateCheck } from './services/updaterService'
 import { isAdBlockedUrl, isEmbedHost, setupNetworkInterceptors } from './services/videoNetwork'
 import {
   loadWindowState,
@@ -161,8 +162,10 @@ app.whenReady().then(() => {
 
   void applyAlternativeConnectionMode(initialSettings.alternativeConnection)
   setupNetworkInterceptors()
+  initAutoUpdater()
   registerIpcHandlers()
   createWindow()
+  scheduleStartupUpdateCheck()
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

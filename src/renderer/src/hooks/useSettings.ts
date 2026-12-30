@@ -50,7 +50,8 @@ export const FALLBACK_APP_SETTINGS: AppSettings = {
   imageCacheLimitMb: 5120,
   webPlayerAdBlock: true,
   resourceSaverMode: false,
-  alternativeConnection: 'always'
+  alternativeConnection: 'always',
+  autoCheckUpdates: false
 }
 
 export function useAppSettings(): UseQueryResult<AppSettings, Error> {

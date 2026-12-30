@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
+  AlertCircle,
   Bell,
   Check,
+  CheckCircle2,
   CircleEllipsis,
   Database,
   Download,
@@ -10,6 +12,7 @@ import {
   Flame,
   FolderOpen,
   HardDrive,
+  Info,
   LayoutGrid,
   List,
   Loader2,
@@ -19,6 +22,7 @@ import {
   Palette,
   PlayCircle,
   RefreshCw,
+  RotateCw,
   ShieldCheck,
   Sparkles,
   ThumbsUp,
@@ -46,7 +50,6 @@ import {
   useAppMeta,
   useAppSettings,
   useCacheStats,
-  useCheckUpdates,
   useClearCache,
   useClearDownloads,
   useClearWebCache,
@@ -58,6 +61,7 @@ import {
   useToggleNotificationPref,
   useUpdateAppSettings
 } from '../hooks/useSettings'
+import { useUpdater } from '../hooks/useUpdater'
 import {
   ANIME4K_PRESET_OPTIONS,
   ANIME4K_TIER_OPTIONS,
@@ -279,6 +283,45 @@ function getThemeSummary(settings: AppSettings): string {
   return settings.amoledBlack ? `${base} • Глубокий чёрный` : base
 }
 
+function formatMegabytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) {
+    return '0.0'
+  }
+  return (bytes / (1024 * 1024)).toFixed(1)
+}
+
+function formatSpeed(bytesPerSecond: number): string {
+  if (!Number.isFinite(bytesPerSecond) || bytesPerSecond <= 0) {
+    return '0.0 МБ/с'
+  }
+  if (bytesPerSecond >= 1024 * 1024) {
+    return `${(bytesPerSecond / (1024 * 1024)).toFixed(1)} МБ/с`
+  }
+  return `${Math.round(bytesPerSecond / 1024)} КБ/с`
+}
+
+function formatCheckedAt(timestampMs: number | null): string {
+  if (!timestampMs) {
+    return ''
+  }
+  const date = new Date(timestampMs)
+  const now = new Date()
+  const isSameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate()
+  const timeStr = date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+  if (isSameDay) {
+    return `сегодня в ${timeStr}`
+  }
+  const dateStr = date.toLocaleDateString('ru-RU', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
+  })
+  return `${dateStr}, ${timeStr}`
+}
+
 export function SettingsPage({
   isAuthenticated,
   onOpenAuth
@@ -299,10 +342,20 @@ export function SettingsPage({
   const clearDownloads = useClearDownloads()
   const exportBookmarks = useExportBookmarks()
   const importBookmarks = useImportBookmarks()
-  const checkUpdates = useCheckUpdates()
+  const updater = useUpdater()
 
   const settings = settingsQuery.data ?? FALLBACK_APP_SETTINGS
-  const appVersion = metaQuery.data?.version ?? '1.0.0'
+  const appVersion = updater.state.currentVersion || metaQuery.data?.version || '1.0.0'
+  const updaterState = updater.state
+
+  const updateSidebarSubtitle =
+    updaterState.status === 'downloaded' && updaterState.latestVersion
+      ? `Готово обновление v${updaterState.latestVersion}`
+      : updaterState.status === 'downloading'
+        ? `Загрузка ${Math.round(updaterState.progress?.percent ?? 0)}%...`
+        : updaterState.status === 'checking'
+          ? 'Проверка обновлений...'
+          : 'Поиск и установка новой версии'
 
   useEffect(() => {
     if (!toast) {
@@ -441,7 +494,14 @@ export function SettingsPage({
               type="button"
               onClick={() => {
                 setActiveCategory('updates')
-                checkUpdates.mutate()
+                if (
+                  updaterState.status !== 'checking' &&
+                  updaterState.status !== 'available' &&
+                  updaterState.status !== 'downloading' &&
+                  updaterState.status !== 'downloaded'
+                ) {
+                  updater.checkForUpdates()
+                }
               }}
               className={`relative flex w-full cursor-pointer items-center gap-3.5 rounded-2xl border px-3.5 py-3 text-left transition-colors active:scale-[0.985] ${
                 activeCategory === 'updates'
@@ -464,15 +524,25 @@ export function SettingsPage({
                 }`}
               >
                 <RefreshCw
-                  className={`h-[18px] w-[18px] ${checkUpdates.isPending ? 'animate-spin' : ''}`}
+                  className={`h-[18px] w-[18px] ${updater.isCheckingOrDownloading ? 'animate-spin' : ''}`}
                 />
+                {(updaterState.status === 'downloaded' ||
+                  updaterState.status === 'downloading') && (
+                  <span
+                    className={`absolute top-0 right-0 h-2.5 w-2.5 rounded-full ring-2 ring-[#18181B] ${
+                      updaterState.status === 'downloaded'
+                        ? 'bg-[#4CAF50]'
+                        : 'animate-pulse bg-sky-400'
+                    }`}
+                  />
+                )}
               </span>
               <div className="relative z-10 min-w-0 flex-1">
                 <div className="truncate text-sm font-semibold text-zinc-100">
                   Проверить обновления
                 </div>
                 <div className="mt-0.5 line-clamp-1 text-xs text-zinc-400">
-                  Поиск и установка новой версии
+                  {updateSidebarSubtitle}
                 </div>
               </div>
             </button>
@@ -1401,8 +1471,8 @@ export function SettingsPage({
               )}
 
               {activeCategory === 'updates' && (
-                <section className="space-y-4 rounded-3xl border border-white/[0.08] bg-[#18181B] p-6">
-                  <div className="flex items-center justify-between gap-3">
+                <section className="space-y-5 rounded-3xl border border-white/[0.08] bg-[#18181B] p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3.5">
                       <AppLogo iconId={settings.appIcon} size={44} />
                       <div>
@@ -1416,50 +1486,254 @@ export function SettingsPage({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={checkUpdates.isPending}
-                      onClick={() => checkUpdates.mutate()}
-                      className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#EAEAEA] px-4 py-2 text-xs font-semibold text-[#111113] hover:bg-white disabled:opacity-60"
-                    >
-                      <RefreshCw
-                        className={`h-3.5 w-3.5 ${checkUpdates.isPending ? 'animate-spin' : ''}`}
-                      />
-                      Проверить
-                    </button>
+                    {updaterState.status !== 'downloaded' && (
+                      <button
+                        type="button"
+                        disabled={updater.isCheckingOrDownloading}
+                        onClick={() => updater.checkForUpdates()}
+                        className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#EAEAEA] px-4 py-2 text-xs font-semibold text-[#111113] transition-all hover:bg-white active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        <RefreshCw
+                          className={`h-3.5 w-3.5 ${updater.isCheckingOrDownloading ? 'animate-spin' : ''}`}
+                        />
+                        Проверить обновления
+                      </button>
+                    )}
                   </div>
 
-                  {checkUpdates.isPending ? (
-                    <div className="flex items-center gap-2 rounded-2xl border border-white/[0.08] bg-[#222226]/65 px-4 py-4 text-xs text-zinc-300">
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Проверка релизов на GitHub...
-                    </div>
-                  ) : checkUpdates.data ? (
-                    <div className="space-y-3 rounded-2xl border border-white/[0.08] bg-[#222226]/65 p-4">
-                      {checkUpdates.data.hasUpdate && checkUpdates.data.latestVersion ? (
-                        <>
-                          <div className="text-sm font-semibold text-emerald-300">
-                            Доступна новая версия v{checkUpdates.data.latestVersion}
+                  <AnimatePresence mode="wait" initial={false}>
+                    {updaterState.status === 'checking' && (
+                      <motion.div
+                        key="updater-checking"
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
+                        className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#222226]/65 px-4 py-4 text-xs text-zinc-200"
+                      >
+                        <Loader2 className="h-4 w-4 shrink-0 animate-spin text-zinc-300" />
+                        <span>Проверка обновлений...</span>
+                      </motion.div>
+                    )}
+
+                    {(updaterState.status === 'available' ||
+                      updaterState.status === 'downloading') && (
+                      <motion.div
+                        key="updater-downloading"
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
+                        className="space-y-3 rounded-2xl border border-sky-500/25 bg-sky-500/10 p-4"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
+                            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-sky-400" />
+                            <span>
+                              Загрузка обновления{' '}
+                              {updaterState.latestVersion ? `v${updaterState.latestVersion}` : ''}
+                              ...
+                            </span>
                           </div>
+                          <span className="text-xs font-semibold tabular-nums text-sky-300">
+                            {Math.round(updaterState.progress?.percent ?? 0)}%
+                          </span>
+                        </div>
+
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.1]">
+                          <motion.div
+                            initial={{ width: 0 }}
+                            animate={{
+                              width: `${Math.max(2, Math.min(100, updaterState.progress?.percent ?? 0))}%`
+                            }}
+                            transition={{ duration: 0.25, ease: 'easeOut' }}
+                            className="h-full rounded-full bg-sky-400"
+                          />
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums text-zinc-300">
+                          <span>
+                            {updaterState.progress && updaterState.progress.total > 0
+                              ? `${formatMegabytes(updaterState.progress.transferred)} / ${formatMegabytes(updaterState.progress.total)} МБ`
+                              : 'Подготовка загрузки...'}
+                          </span>
+                          {updaterState.progress && updaterState.progress.bytesPerSecond > 0 && (
+                            <span className="text-zinc-400">
+                              {formatSpeed(updaterState.progress.bytesPerSecond)}
+                            </span>
+                          )}
+                        </div>
+                      </motion.div>
+                    )}
+
+                    {updaterState.status === 'downloaded' && (
+                      <motion.div
+                        key="updater-downloaded"
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
+                        className="space-y-4 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-5"
+                      >
+                        <div className="flex items-start gap-3">
+                          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-emerald-200">
+                              Обновление{' '}
+                              {updaterState.latestVersion ? `v${updaterState.latestVersion}` : ''}{' '}
+                              загружено
+                            </div>
+                            <p className="mt-1 text-xs leading-relaxed text-emerald-100/80">
+                              Новая версия установится автоматически после перезапуска приложения
+                            </p>
+                          </div>
+                        </div>
+
+                        {updaterState.releaseNotes && (
+                          <div className="rounded-xl border border-white/[0.08] bg-[#18181B]/75 p-3.5">
+                            <div className="text-[11px] font-semibold tracking-wide text-zinc-400 uppercase">
+                              Что нового
+                            </div>
+                            <p className="mt-1.5 max-h-48 overflow-y-auto text-xs leading-relaxed whitespace-pre-line text-zinc-200">
+                              {updaterState.releaseNotes}
+                            </p>
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <button
+                            type="button"
+                            disabled={updater.isInstalling}
+                            onClick={() => updater.installAndRestart()}
+                            className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-emerald-400 px-5 py-2.5 text-xs font-semibold text-[#0B1710] transition-all hover:bg-emerald-300 active:scale-[0.98] disabled:opacity-60"
+                          >
+                            {updater.isInstalling ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <RotateCw className="h-3.5 w-3.5" />
+                            )}
+                            Перезапустить и обновить
+                          </button>
+
+                          {updaterState.releaseUrl && (
+                            <a
+                              href={updaterState.releaseUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] bg-[#18181B]/80 px-4 py-2 text-xs font-medium text-zinc-200 transition-colors hover:bg-[#222226]"
+                            >
+                              Релиз на GitHub
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </a>
+                          )}
+                        </div>
+                      </motion.div>
+                    )}
+
+                    {updaterState.status === 'up-to-date' && (
+                      <motion.div
+                        key="updater-up-to-date"
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
+                        className="flex items-start gap-3 rounded-2xl border border-white/[0.08] bg-[#222226]/65 p-4"
+                      >
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                        <div>
+                          <div className="text-sm font-medium text-zinc-100">
+                            Установлена актуальная версия
+                          </div>
+                          {updaterState.checkedAt && (
+                            <div className="mt-0.5 text-xs text-zinc-400">
+                              Последняя проверка: {formatCheckedAt(updaterState.checkedAt)}
+                            </div>
+                          )}
+                        </div>
+                      </motion.div>
+                    )}
+
+                    {updaterState.status === 'dev-mode' && (
+                      <motion.div
+                        key="updater-dev-mode"
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
+                        className="space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4"
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-amber-200">
+                              Доступна новая версия{' '}
+                              {updaterState.latestVersion ? `v${updaterState.latestVersion}` : ''}
+                            </div>
+                            <p className="mt-1 text-xs leading-relaxed text-amber-100/80">
+                              Автоматическая загрузка и установка доступны в установленной
+                              Windows-версии приложения.
+                            </p>
+                          </div>
+                        </div>
+
+                        {updaterState.releaseNotes && (
+                          <div className="rounded-xl border border-white/[0.08] bg-[#18181B]/75 p-3">
+                            <p className="max-h-40 overflow-y-auto text-xs leading-relaxed whitespace-pre-line text-zinc-200">
+                              {updaterState.releaseNotes}
+                            </p>
+                          </div>
+                        )}
+
+                        {updaterState.releaseUrl && (
                           <a
-                            href={checkUpdates.data.releaseUrl}
+                            href={updaterState.releaseUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-full bg-[#EAEAEA] px-4 py-2 text-xs font-semibold text-[#111113] hover:bg-white"
+                            className="inline-flex items-center gap-1.5 rounded-full bg-[#EAEAEA] px-4 py-2 text-xs font-semibold text-[#111113] transition-all hover:bg-white active:scale-[0.98]"
                           >
                             Открыть релиз на GitHub
                             <ExternalLink className="h-3.5 w-3.5" />
                           </a>
-                        </>
-                      ) : checkUpdates.data.error ? (
-                        <div className="text-xs text-zinc-300">{checkUpdates.data.error}</div>
-                      ) : (
-                        <div className="text-sm font-medium text-zinc-200">
-                          Установлена актуальная версия (v{checkUpdates.data.currentVersion}).
+                        )}
+                      </motion.div>
+                    )}
+
+                    {updaterState.status === 'error' && (
+                      <motion.div
+                        key="updater-error"
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
+                        className="space-y-3 rounded-2xl border border-red-500/25 bg-red-500/10 p-4"
+                      >
+                        <div className="flex items-start gap-2.5 text-xs leading-relaxed text-red-200">
+                          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+                          <span>
+                            {updaterState.error || 'Не удалось проверить наличие обновлений.'}
+                          </span>
                         </div>
-                      )}
-                    </div>
-                  ) : null}
+
+                        <button
+                          type="button"
+                          onClick={() => updater.checkForUpdates()}
+                          className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/[0.12] bg-[#18181B] px-4 py-2 text-xs font-medium text-zinc-100 transition-all hover:bg-[#222226] active:scale-[0.98]"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" />
+                          Повторить проверку
+                        </button>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  <div className="border-t border-white/[0.08] pt-2">
+                    <ToggleRow
+                      title="Автоматически проверять обновления при запуске"
+                      description="Фоновая проверка новых релизов через 5 секунд после запуска приложения"
+                      checked={settings.autoCheckUpdates}
+                      onChange={(autoCheckUpdates) => patchSettings({ autoCheckUpdates })}
+                    />
+                  </div>
                 </section>
               )}
             </motion.div>

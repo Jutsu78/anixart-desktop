@@ -59,6 +59,7 @@ export interface AppSettings {
   webPlayerAdBlock: boolean
   resourceSaverMode: boolean
   alternativeConnection: AlternativeConnectionMode
+  autoCheckUpdates: boolean
 }
 
 export type NotificationPrefKey =

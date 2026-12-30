@@ -65,7 +65,8 @@ export function createDefaultAppSettings(): AppSettings {
     imageCacheLimitMb: 5120,
     webPlayerAdBlock: true,
     resourceSaverMode: false,
-    alternativeConnection: 'always'
+    alternativeConnection: 'always',
+    autoCheckUpdates: false
   }
 }
 
