@@ -93,7 +93,7 @@ function AuthModalContent({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={MODAL_BACKDROP_TRANSITION}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+      className="fixed inset-x-0 top-[var(--anix-titlebar-height)] bottom-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
       onClick={onClose}
     >
       <motion.div

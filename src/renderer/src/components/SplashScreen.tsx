@@ -40,7 +40,7 @@ export function SplashScreen({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.24, ease: EASE_OUT_EXPO } }}
           style={{ backgroundColor: 'var(--anix-bg-base)' }}
-          className="fixed inset-0 z-[100] flex flex-col items-center justify-center select-none"
+          className="fixed inset-x-0 top-[var(--anix-titlebar-height)] bottom-0 z-[100] flex flex-col items-center justify-center select-none"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.78 }}

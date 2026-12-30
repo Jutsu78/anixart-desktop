@@ -6,6 +6,7 @@ import { registerPlayerHandlers } from './player'
 import { registerProfileHandlers } from './profile'
 import { registerReleaseHandlers } from './release'
 import { registerSettingsHandlers } from './settings'
+import { registerWindowHandlers } from './window'
 
 export function registerIpcHandlers(): void {
   registerAuthHandlers()
@@ -16,4 +17,5 @@ export function registerIpcHandlers(): void {
   registerPlayerHandlers()
   registerProfileHandlers()
   registerSettingsHandlers()
+  registerWindowHandlers()
 }

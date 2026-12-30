@@ -6,6 +6,7 @@ import { FilterDrawer } from './components/FilterDrawer'
 import { FriendsModal } from './components/ProfileModals'
 import { Sidebar, type NavSection } from './components/Sidebar'
 import { SplashScreen } from './components/SplashScreen'
+import { TitleBar } from './components/TitleBar'
 import type { WatchInitialSelection } from './components/WatchModal'
 import { countActiveFilterFields, type HomeTabId } from './constants/catalog'
 import { useAuthSession, useSignOut } from './hooks/useAuth'
@@ -52,6 +53,9 @@ function App(): React.JSX.Element {
   const [viewStack, setViewStack] = useState<OverlayView[]>([])
   const [searchQuery, setSearchQuery] = useState('')
   const [splashDismissed, setSplashDismissed] = useState(false)
+  const [isFullscreen, setIsFullscreen] = useState(false)
+
+  const isCustomTitleBar = window.electron?.process?.platform === 'win32'
 
   const appSettingsQuery = useAppSettings()
   const sessionQuery = useAuthSession()
@@ -73,6 +77,56 @@ function App(): React.JSX.Element {
     }, 600)
     return () => window.clearTimeout(timer)
   }, [splashDismissed, settingsReady, appSettings.resourceSaverMode])
+
+  useEffect(() => {
+    const root = document.documentElement
+    root.setAttribute('data-titlebar', isCustomTitleBar ? 'true' : 'false')
+    root.setAttribute('data-fullscreen', isFullscreen ? 'true' : 'false')
+  }, [isCustomTitleBar, isFullscreen])
+
+  useEffect(() => {
+    let active = true
+    void window.anixart
+      .isWindowFullscreen()
+      .then((res) => {
+        if (active && res.ok) {
+          setIsFullscreen(Boolean(res.data.isFullscreen || document.fullscreenElement))
+        }
+      })
+      .catch(() => {})
+
+    const unsubscribe = window.anixart.onWindowFullscreenChange((nextFullscreen) => {
+      setIsFullscreen(nextFullscreen || Boolean(document.fullscreenElement))
+    })
+
+    const handleDomFullscreen = (): void => {
+      if (document.fullscreenElement) {
+        setIsFullscreen(true)
+      } else {
+        void window.anixart
+          .isWindowFullscreen()
+          .then((res) => {
+            if (active && res.ok) {
+              setIsFullscreen(res.data.isFullscreen)
+            } else if (active) {
+              setIsFullscreen(false)
+            }
+          })
+          .catch(() => {
+            if (active) {
+              setIsFullscreen(false)
+            }
+          })
+      }
+    }
+
+    document.addEventListener('fullscreenchange', handleDomFullscreen)
+    return () => {
+      active = false
+      unsubscribe()
+      document.removeEventListener('fullscreenchange', handleDomFullscreen)
+    }
+  }, [])
 
   useEffect(() => {
     const root = document.documentElement
@@ -387,61 +441,71 @@ function App(): React.JSX.Element {
 
   return (
     <MotionConfig reducedMotion={appSettings.resourceSaverMode ? 'always' : 'user'}>
-      <motion.div
-        initial={appSettings.resourceSaverMode ? false : { opacity: 0 }}
-        animate={{ opacity: showSplash ? 0.35 : 1 }}
-        transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
-        className="flex h-screen w-screen overflow-hidden bg-[#0E0E10] text-zinc-100"
-      >
-        <Sidebar
-          activeSection={activeSection}
-          session={session}
-          appIcon={appSettings.appIcon}
-          compact={appSettings.compactSidebar}
-          onSelectSection={handleSelectSection}
-          onOpenAuth={() => setIsAuthOpen(true)}
-          onOpenEditProfile={handleOpenEditProfile}
-          onOpenFriends={() => setIsMyFriendsOpen(true)}
-          onSignOut={handleSignOut}
-        />
+      <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0E0E10] text-zinc-100">
+        {isCustomTitleBar && !isFullscreen && (
+          <TitleBar
+            appIcon={appSettings.appIcon}
+            canGoBack={viewStack.length > 0}
+            onBack={handlePopView}
+          />
+        )}
 
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#0E0E10]">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={pageKey}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4, transition: { duration: 0.1 } }}
-              transition={PAGE_TRANSITION}
-              className="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
-            >
-              {renderedPage}
-            </motion.div>
-          </AnimatePresence>
-        </main>
+        <motion.div
+          initial={appSettings.resourceSaverMode ? false : { opacity: 0 }}
+          animate={{ opacity: showSplash ? 0.35 : 1 }}
+          transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
+          className="flex min-h-0 flex-1 overflow-hidden"
+        >
+          <Sidebar
+            activeSection={activeSection}
+            session={session}
+            appIcon={appSettings.appIcon}
+            compact={appSettings.compactSidebar}
+            onSelectSection={handleSelectSection}
+            onOpenAuth={() => setIsAuthOpen(true)}
+            onOpenEditProfile={handleOpenEditProfile}
+            onOpenFriends={() => setIsMyFriendsOpen(true)}
+            onSignOut={handleSignOut}
+          />
 
-        <FilterDrawer
-          open={isFilterOpen}
-          initialFilter={customFilter ?? {}}
-          onClose={() => setIsFilterOpen(false)}
-          onApply={handleApplyFilter}
-          onReset={handleResetFilter}
-        />
+          <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#0E0E10]">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={pageKey}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4, transition: { duration: 0.1 } }}
+                transition={PAGE_TRANSITION}
+                className="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
+              >
+                {renderedPage}
+              </motion.div>
+            </AnimatePresence>
+          </main>
 
-        <AuthModal
-          open={isAuthOpen}
-          appIcon={appSettings.appIcon}
-          onClose={() => setIsAuthOpen(false)}
-        />
+          <FilterDrawer
+            open={isFilterOpen}
+            initialFilter={customFilter ?? {}}
+            onClose={() => setIsFilterOpen(false)}
+            onApply={handleApplyFilter}
+            onReset={handleResetFilter}
+          />
 
-        <FriendsModal
-          open={isMyFriendsOpen}
-          profileId={currentUserId}
-          title="Мои друзья"
-          onClose={() => setIsMyFriendsOpen(false)}
-          onOpenProfile={handleOpenProfileById}
-        />
-      </motion.div>
+          <AuthModal
+            open={isAuthOpen}
+            appIcon={appSettings.appIcon}
+            onClose={() => setIsAuthOpen(false)}
+          />
+
+          <FriendsModal
+            open={isMyFriendsOpen}
+            profileId={currentUserId}
+            title="Мои друзья"
+            onClose={() => setIsMyFriendsOpen(false)}
+            onOpenProfile={handleOpenProfileById}
+          />
+        </motion.div>
+      </div>
 
       <SplashScreen
         visible={showSplash}

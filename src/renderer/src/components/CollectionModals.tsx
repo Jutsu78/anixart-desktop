@@ -83,7 +83,7 @@ export function CreateCollectionModal({
           exit={{ opacity: 0 }}
           transition={MODAL_BACKDROP_TRANSITION}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          className="fixed inset-x-0 top-[var(--anix-titlebar-height)] bottom-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
         >
           <motion.div
             key="create-collection-card"
@@ -260,7 +260,7 @@ export function ReleaseCollectionsModal({
             exit={{ opacity: 0 }}
             transition={MODAL_BACKDROP_TRANSITION}
             onClick={onClose}
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+            className="fixed inset-x-0 top-[var(--anix-titlebar-height)] bottom-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
           >
             <motion.div
               key="release-collections-card"

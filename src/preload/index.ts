@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import { IPC_CHANNELS, type AnixartApi } from '@shared/ipc'
 import type { BookmarkListStatus, BookmarkSort } from '@shared/types/auth'
@@ -168,7 +168,19 @@ const anixart: AnixartApi = {
   clearDownloads: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_CLEAR_DOWNLOADS),
   exportBookmarks: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_EXPORT_BOOKMARKS),
   importBookmarks: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_IMPORT_BOOKMARKS),
-  checkUpdates: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_CHECK_UPDATES)
+  checkUpdates: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_CHECK_UPDATES),
+  setPlayerOverlayMode: (active: boolean) =>
+    ipcRenderer.invoke(IPC_CHANNELS.WINDOW_SET_PLAYER_OVERLAY_MODE, active),
+  isWindowFullscreen: () => ipcRenderer.invoke(IPC_CHANNELS.WINDOW_IS_FULLSCREEN),
+  onWindowFullscreenChange: (callback: (isFullscreen: boolean) => void) => {
+    const listener = (_event: IpcRendererEvent, isFullscreen: boolean): void => {
+      callback(Boolean(isFullscreen))
+    }
+    ipcRenderer.on(IPC_CHANNELS.WINDOW_FULLSCREEN_CHANGED, listener)
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.WINDOW_FULLSCREEN_CHANGED, listener)
+    }
+  }
 }
 
 if (process.contextIsolated) {

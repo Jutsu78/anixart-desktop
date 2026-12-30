@@ -2,6 +2,7 @@ import { app, shell, BrowserWindow, nativeTheme } from 'electron'
 import { existsSync } from 'fs'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
+import { IPC_CHANNELS } from '@shared/ipc'
 import icon from '../../resources/icon.png?asset'
 import { anixartClient } from './api/client'
 import { registerIpcHandlers } from './ipc/register'
@@ -9,6 +10,19 @@ import { loadAuthSession } from './services/authStore'
 import { applyAlternativeConnectionMode } from './services/connectionManager'
 import { getAppSettings } from './services/settingsStore'
 import { isAdBlockedUrl, isEmbedHost, setupNetworkInterceptors } from './services/videoNetwork'
+import {
+  loadWindowState,
+  MIN_WINDOW_HEIGHT,
+  MIN_WINDOW_WIDTH,
+  trackWindowState
+} from './services/windowStateStore'
+import {
+  applyWindowThemeOverlay,
+  resolveWindowThemeColors,
+  setWindowPlayerOverlayMode,
+  syncAllWindowsThemeOverlay,
+  TITLE_BAR_HEIGHT
+} from './services/windowTheme'
 
 function isEmbedReferrer(rawUrl: string | undefined): boolean {
   if (!rawUrl) {
@@ -20,17 +34,6 @@ function isEmbedReferrer(rawUrl: string | undefined): boolean {
   } catch {
     return false
   }
-}
-
-function resolveWindowBg(): string {
-  const settings = getAppSettings()
-  if (settings.themeMode === 'light') {
-    return '#F6F6F8'
-  }
-  if (settings.amoledBlack) {
-    return '#000000'
-  }
-  return '#0E0E10'
 }
 
 function resolveWindowIcon(): string {
@@ -50,23 +53,70 @@ function resolveWindowIcon(): string {
 }
 
 function createWindow(): void {
+  const windowState = loadWindowState()
+  const appSettings = getAppSettings()
+  const overlayColors = resolveWindowThemeColors(appSettings, false)
+  const isWin = process.platform === 'win32'
+
   const mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    minWidth: 960,
-    minHeight: 640,
+    width: windowState.width,
+    height: windowState.height,
+    x: windowState.x,
+    y: windowState.y,
+    minWidth: MIN_WINDOW_WIDTH,
+    minHeight: MIN_WINDOW_HEIGHT,
     title: 'Anixart',
-    backgroundColor: resolveWindowBg(),
+    backgroundColor: overlayColors.color,
     show: false,
     autoHideMenuBar: true,
     icon: resolveWindowIcon(),
+    ...(isWin
+      ? {
+          titleBarStyle: 'hidden' as const,
+          titleBarOverlay: {
+            color: overlayColors.color,
+            symbolColor: overlayColors.symbolColor,
+            height: TITLE_BAR_HEIGHT
+          }
+        }
+      : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false
     }
   })
 
+  trackWindowState(mainWindow, windowState)
+
+  let htmlFullscreen = false
+  const emitFullscreen = (): void => {
+    if (mainWindow.isDestroyed()) {
+      return
+    }
+    const active = mainWindow.isFullScreen() || htmlFullscreen
+    mainWindow.webContents.send(IPC_CHANNELS.WINDOW_FULLSCREEN_CHANGED, active)
+  }
+
+  mainWindow.on('enter-full-screen', emitFullscreen)
+  mainWindow.on('leave-full-screen', emitFullscreen)
+  mainWindow.on('enter-html-full-screen', () => {
+    htmlFullscreen = true
+    emitFullscreen()
+  })
+  mainWindow.on('leave-html-full-screen', () => {
+    htmlFullscreen = false
+    emitFullscreen()
+  })
+
+  mainWindow.on('closed', () => {
+    setWindowPlayerOverlayMode(null, false)
+  })
+
   mainWindow.on('ready-to-show', () => {
+    applyWindowThemeOverlay(mainWindow, getAppSettings())
+    if (windowState.isMaximized) {
+      mainWindow.maximize()
+    }
     mainWindow.show()
   })
 
@@ -95,6 +145,10 @@ app.whenReady().then(() => {
   const initialSettings = getAppSettings()
   nativeTheme.themeSource = initialSettings.themeMode
   electronApp.setAppUserModelId('com.anixart.desktop')
+
+  nativeTheme.on('updated', () => {
+    syncAllWindowsThemeOverlay()
+  })
 
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)

@@ -635,6 +635,15 @@ export function VideoPlayerModal({
   }, [useWebPlayer, settings.anime4kPreset, settings.anime4kTier, updateSettings, showAnime4KOsd])
 
   useEffect(() => {
+    document.documentElement.setAttribute('data-player-titlebar', 'true')
+    void window.anixart.setPlayerOverlayMode(true)
+    return () => {
+      document.documentElement.removeAttribute('data-player-titlebar')
+      void window.anixart.setPlayerOverlayMode(false)
+    }
+  }, [])
+
+  useEffect(() => {
     const handleFsChange = (): void => {
       setIsFullscreen(Boolean(document.fullscreenElement))
       anime4kControllerRef.current?.resize()
@@ -1270,13 +1279,13 @@ export function VideoPlayerModal({
       ref={containerRef}
       data-player-overlay="true"
       onMouseMove={resetHideTimer}
-      className={`fixed inset-0 z-50 flex flex-col bg-black text-white select-none ${
-        !effectiveControlsVisible ? 'cursor-none' : ''
-      }`}
+      className={`fixed inset-x-0 bottom-0 z-50 flex flex-col bg-black text-white select-none ${
+        isFullscreen ? 'top-0' : 'top-[var(--anix-titlebar-height)]'
+      } ${!effectiveControlsVisible ? 'cursor-none' : ''}`}
     >
       {useWebPlayer ? (
         <div className="flex h-full flex-col">
-          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] bg-[#0E0E10] px-4 py-2.5">
+          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] bg-[#0A0A0C] px-4 py-2.5">
             <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"

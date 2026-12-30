@@ -118,7 +118,7 @@ export function BadgePickerModal({
           exit={{ opacity: 0 }}
           transition={MODAL_BACKDROP_TRANSITION}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          className="fixed inset-x-0 top-[var(--anix-titlebar-height)] bottom-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
         >
           <motion.div
             key="badge-picker-card"
@@ -390,7 +390,7 @@ export function SocialsModal({
           exit={{ opacity: 0 }}
           transition={MODAL_BACKDROP_TRANSITION}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          className="fixed inset-x-0 top-[var(--anix-titlebar-height)] bottom-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
         >
           <motion.div
             key="socials-modal-card"
@@ -472,7 +472,7 @@ export function PrivacyPickerModal({
           exit={{ opacity: 0 }}
           transition={MODAL_BACKDROP_TRANSITION}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px]"
+          className="fixed inset-x-0 top-[var(--anix-titlebar-height)] bottom-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px]"
         >
           <motion.div
             key="privacy-sheet-panel"
@@ -613,7 +613,7 @@ export function BlocklistModal({
           exit={{ opacity: 0 }}
           transition={MODAL_BACKDROP_TRANSITION}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          className="fixed inset-x-0 top-[var(--anix-titlebar-height)] bottom-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
         >
           <motion.div
             key="blocklist-modal-card"
@@ -767,7 +767,7 @@ export function ChangeLoginModal({
           exit={{ opacity: 0 }}
           transition={MODAL_BACKDROP_TRANSITION}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          className="fixed inset-x-0 top-[var(--anix-titlebar-height)] bottom-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
         >
           <motion.div
             key="change-login-card"
@@ -943,7 +943,7 @@ export function ChangePasswordModal({
           exit={{ opacity: 0 }}
           transition={MODAL_BACKDROP_TRANSITION}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          className="fixed inset-x-0 top-[var(--anix-titlebar-height)] bottom-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
         >
           <motion.div
             key="change-password-card"

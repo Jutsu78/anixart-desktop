@@ -159,7 +159,10 @@ export const IPC_CHANNELS = {
   SETTINGS_CLEAR_DOWNLOADS: 'settings:clearDownloads',
   SETTINGS_EXPORT_BOOKMARKS: 'settings:exportBookmarks',
   SETTINGS_IMPORT_BOOKMARKS: 'settings:importBookmarks',
-  SETTINGS_CHECK_UPDATES: 'settings:checkUpdates'
+  SETTINGS_CHECK_UPDATES: 'settings:checkUpdates',
+  WINDOW_SET_PLAYER_OVERLAY_MODE: 'window:setPlayerOverlayMode',
+  WINDOW_IS_FULLSCREEN: 'window:isFullscreen',
+  WINDOW_FULLSCREEN_CHANGED: 'window:fullscreenChanged'
 } as const
 
 export interface AnixartApi {
@@ -371,4 +374,7 @@ export interface AnixartApi {
   exportBookmarks: () => Promise<IpcResult<ExportBookmarksResult | null>>
   importBookmarks: () => Promise<IpcResult<ImportBookmarksResult | null>>
   checkUpdates: () => Promise<IpcResult<UpdateCheckResult>>
+  setPlayerOverlayMode: (active: boolean) => Promise<IpcResult<{ active: boolean }>>
+  isWindowFullscreen: () => Promise<IpcResult<{ isFullscreen: boolean }>>
+  onWindowFullscreenChange: (callback: (isFullscreen: boolean) => void) => () => void
 }

@@ -23,6 +23,7 @@ import {
   updatePlaybackSettings
 } from '../services/playbackStore'
 import { getAppSettings, updateAppSettings } from '../services/settingsStore'
+import { syncAllWindowsThemeOverlay } from '../services/windowTheme'
 import { executeIpc } from './utils'
 
 const GITHUB_RELEASES_API = 'https://api.github.com/repos/Jutsu78/anixart-desktop/releases/latest'
@@ -123,6 +124,10 @@ export function registerSettingsHandlers(): void {
 
       if (partial.themeMode !== undefined) {
         nativeTheme.themeSource = updated.themeMode
+      }
+
+      if (partial.themeMode !== undefined || partial.amoledBlack !== undefined) {
+        syncAllWindowsThemeOverlay(updated)
       }
 
       if (partial.alternativeConnection !== undefined) {

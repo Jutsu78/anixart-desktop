@@ -60,7 +60,7 @@ export function ScreenshotLightbox({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={MODAL_BACKDROP_TRANSITION}
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/92 p-6 backdrop-blur-sm"
+          className="fixed inset-x-0 top-[var(--anix-titlebar-height)] bottom-0 z-50 flex flex-col items-center justify-center bg-black/92 p-6 backdrop-blur-sm"
           onClick={onClose}
         >
           <div

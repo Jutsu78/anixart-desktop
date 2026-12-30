@@ -141,7 +141,7 @@ export function ListStatusBottomSheet({
           exit={{ opacity: 0 }}
           transition={MODAL_BACKDROP_TRANSITION}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px]"
+          className="fixed inset-x-0 top-[var(--anix-titlebar-height)] bottom-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px]"
         >
           <motion.div
             key="status-sheet-panel"
@@ -562,7 +562,7 @@ function ReleaseVoteModalContent({
           onClose()
         }
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+      className="fixed inset-x-0 top-[var(--anix-titlebar-height)] bottom-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
     >
       <motion.div
         key="vote-modal-card"

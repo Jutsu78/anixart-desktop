@@ -135,7 +135,7 @@ function FilterDrawerContent({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={MODAL_BACKDROP_TRANSITION}
-      className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-[2px]"
+      className="fixed inset-x-0 top-[var(--anix-titlebar-height)] bottom-0 z-50 flex justify-end bg-black/60 backdrop-blur-[2px]"
     >
       <div className="flex-1" onClick={onClose} />
 

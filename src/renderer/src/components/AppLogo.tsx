@@ -42,8 +42,8 @@ export function AppLogo({
   showText = false
 }: AppLogoProps): React.JSX.Element {
   const theme = LOGO_THEMES[iconId] ?? LOGO_THEMES.default
-  const borderRadius = Math.round(size * 0.22)
-  const padding = Math.max(3, Math.round(size * 0.1))
+  const borderRadius = size <= 20 ? 4 : Math.round(size * 0.22)
+  const padding = size <= 20 ? 1 : Math.max(3, Math.round(size * 0.1))
 
   const iconTile = (
     <span

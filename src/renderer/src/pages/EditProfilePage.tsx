@@ -565,7 +565,7 @@ export function EditProfilePage({
       {signOutConfirmOpen && (
         <div
           onClick={() => setSignOutConfirmOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          className="fixed inset-x-0 top-[var(--anix-titlebar-height)] bottom-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
         >
           <div
             onClick={(event) => event.stopPropagation()}
