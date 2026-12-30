@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import { Search, X } from 'lucide-react'
 import type { ReleaseFilterRequest } from '@shared/types/release'
 import {
@@ -11,6 +12,7 @@ import {
   SORT_OPTIONS,
   STATUS_OPTIONS
 } from '../constants/catalog'
+import { DRAWER_TRANSITION, MODAL_BACKDROP_TRANSITION } from '../utils/motion'
 
 interface FilterDrawerProps {
   open: boolean
@@ -127,10 +129,24 @@ function FilterDrawerContent({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-[2px]">
+    <motion.div
+      key="filter-drawer-backdrop"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={MODAL_BACKDROP_TRANSITION}
+      className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-[2px]"
+    >
       <div className="flex-1" onClick={onClose} />
 
-      <div className="flex h-full w-full max-w-md flex-col border-l border-white/[0.08] bg-[#141417] shadow-2xl">
+      <motion.div
+        key="filter-drawer-panel"
+        initial={{ x: '100%' }}
+        animate={{ x: 0 }}
+        exit={{ x: '100%' }}
+        transition={DRAWER_TRANSITION}
+        className="flex h-full w-full max-w-md flex-col border-l border-white/[0.08] bg-[#141417] shadow-2xl"
+      >
         <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
           <h2 className="text-lg font-semibold text-white">Фильтр</h2>
           <button
@@ -400,20 +416,20 @@ function FilterDrawerContent({
           <button
             type="button"
             onClick={handleReset}
-            className="flex-1 cursor-pointer rounded-full border border-white/[0.12] bg-[#18181B] px-4 py-2.5 text-sm font-medium text-zinc-200 transition-colors hover:bg-[#222226]"
+            className="flex-1 cursor-pointer rounded-full border border-white/[0.12] bg-[#18181B] px-4 py-2.5 text-sm font-medium text-zinc-200 transition-all hover:bg-[#222226] active:scale-[0.98]"
           >
             Сбросить
           </button>
           <button
             type="button"
             onClick={handleApply}
-            className="flex-1 cursor-pointer rounded-full bg-[#EAEAEA] px-4 py-2.5 text-sm font-semibold text-[#111113] transition-colors hover:bg-white"
+            className="flex-1 cursor-pointer rounded-full bg-[#EAEAEA] px-4 py-2.5 text-sm font-semibold text-[#111113] transition-all hover:bg-white active:scale-[0.98]"
           >
             Применить
           </button>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   )
 }
 
@@ -423,17 +439,17 @@ export function FilterDrawer({
   onClose,
   onApply,
   onReset
-}: FilterDrawerProps): React.JSX.Element | null {
-  if (!open) {
-    return null
-  }
-
+}: FilterDrawerProps): React.JSX.Element {
   return (
-    <FilterDrawerContent
-      initialFilter={initialFilter}
-      onClose={onClose}
-      onApply={onApply}
-      onReset={onReset}
-    />
+    <AnimatePresence>
+      {open && (
+        <FilterDrawerContent
+          initialFilter={initialFilter}
+          onClose={onClose}
+          onApply={onApply}
+          onReset={onReset}
+        />
+      )}
+    </AnimatePresence>
   )
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   AlertCircle,
   ArrowLeft,
@@ -39,6 +40,12 @@ import {
   useSelectProfileBadge
 } from '../hooks/useProfile'
 import { formatRegisterDate, formatUnixDate, normalizeImageUrl, pluralize } from '../utils/format'
+import {
+  EASE_OUT_EXPO,
+  PILL_SPRING,
+  TAB_CONTENT_TRANSITION,
+  TAB_CONTENT_VARIANTS
+} from '../utils/motion'
 import { isAllowedReleaseVideo } from '../utils/videoFilter'
 import type { BookmarksTabId } from './BookmarksPage'
 
@@ -696,7 +703,9 @@ export function ProfilePage({
   onOpenBookmarks
 }: ProfilePageProps): React.JSX.Element {
   const [activeTab, setActiveTab] = useState<ProfileTabId>('stats')
+  const [tabDirection, setTabDirection] = useState(0)
   const [voteSortMode, setVoteSortMode] = useState<VoteSortMode>('newest')
+  const shouldReduceMotion = useReducedMotion()
   const [avatarError, setAvatarError] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [friendsOpen, setFriendsOpen] = useState(false)
@@ -962,9 +971,22 @@ export function ProfilePage({
     })
   }
 
+  const handleSelectProfileTab = (nextTab: ProfileTabId): void => {
+    const prevIdx = PROFILE_TABS.findIndex((t) => t.id === activeTab)
+    const nextIdx = PROFILE_TABS.findIndex((t) => t.id === nextTab)
+    if (prevIdx !== -1 && nextIdx !== -1 && prevIdx !== nextIdx) {
+      setTabDirection(nextIdx > prevIdx ? 1 : -1)
+    } else {
+      setTabDirection(0)
+    }
+    setActiveTab(nextTab)
+  }
+
+  const effectiveTabDirection = shouldReduceMotion ? 0 : tabDirection
+
   return (
     <div className="relative flex h-full flex-col overflow-hidden">
-      <div className="flex-1 overflow-y-auto px-6 py-6">
+      <div className="flex-1 overflow-x-hidden overflow-y-auto px-6 py-6">
         <div className="mx-auto max-w-5xl space-y-5">
           {canGoBack && (
             <div className="flex items-center justify-between">
@@ -1126,32 +1148,40 @@ export function ProfilePage({
                       <MoreVertical className="h-4 w-4" />
                     </button>
 
-                    {menuOpen && (
-                      <>
-                        <div onClick={() => setMenuOpen(false)} className="fixed inset-0 z-20" />
-                        <div className="absolute top-full right-0 z-30 mt-2 w-52 rounded-2xl border border-white/[0.1] bg-[#18181B] p-1.5 shadow-2xl">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMenuOpen(false)
-                              setHistoryOpen(true)
-                            }}
-                            className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-zinc-200 transition-colors hover:bg-[#222226]"
+                    <AnimatePresence>
+                      {menuOpen && (
+                        <>
+                          <div onClick={() => setMenuOpen(false)} className="fixed inset-0 z-20" />
+                          <motion.div
+                            initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            exit={{ opacity: 0, y: -4, scale: 0.97 }}
+                            transition={{ duration: 0.15, ease: EASE_OUT_EXPO }}
+                            className="absolute top-full right-0 z-30 mt-2 w-52 rounded-2xl border border-white/[0.1] bg-[#18181B] p-1.5 shadow-2xl"
                           >
-                            <History className="h-3.5 w-3.5 text-zinc-400" />
-                            <span>История никнейма</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleCopyProfileLink}
-                            className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-zinc-200 transition-colors hover:bg-[#222226]"
-                          >
-                            <Copy className="h-3.5 w-3.5 text-zinc-400" />
-                            <span>Скопировать ссылку</span>
-                          </button>
-                        </div>
-                      </>
-                    )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMenuOpen(false)
+                                setHistoryOpen(true)
+                              }}
+                              className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-zinc-200 transition-colors hover:bg-[#222226]"
+                            >
+                              <History className="h-3.5 w-3.5 text-zinc-400" />
+                              <span>История никнейма</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleCopyProfileLink}
+                              className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-zinc-200 transition-colors hover:bg-[#222226]"
+                            >
+                              <Copy className="h-3.5 w-3.5 text-zinc-400" />
+                              <span>Скопировать ссылку</span>
+                            </button>
+                          </motion.div>
+                        </>
+                      )}
+                    </AnimatePresence>
                   </div>
                 </div>
               </div>
@@ -1165,294 +1195,330 @@ export function ProfilePage({
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`shrink-0 cursor-pointer rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
+                  data-dark-surface={isSelected ? 'true' : undefined}
+                  onClick={() => handleSelectProfileTab(tab.id)}
+                  className={`relative shrink-0 cursor-pointer rounded-full px-4 py-1.5 text-xs font-medium transition-colors active:scale-[0.98] ${
                     isSelected
-                      ? 'bg-[#4A4259] text-white'
+                      ? 'text-white'
                       : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100'
                   }`}
                 >
-                  {tab.label}
+                  {isSelected && (
+                    <motion.div
+                      layoutId="profile-tab-pill"
+                      transition={PILL_SPRING}
+                      className="pointer-events-none absolute inset-0 rounded-full bg-[#4A4259]"
+                    />
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
                 </button>
               )
             })}
           </div>
 
-          {activeTab === 'stats' && (
-            <ProfileStatsTab
-              profile={profile}
-              isOwnProfile={isOwnProfile}
-              onOpenRelease={onOpenRelease}
-              onOpenBookmarks={onOpenBookmarks}
-            />
-          )}
-
-          {activeTab === 'votes' && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-white/[0.08] bg-[#18181B] p-1">
-                  {VOTE_SORT_OPTIONS.map((opt) => {
-                    const isSelected = voteSortMode === opt.id
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setVoteSortMode(opt.id)}
-                        className={`shrink-0 cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                          isSelected
-                            ? 'bg-[#4A4259] text-white'
-                            : 'text-zinc-400 hover:text-zinc-200'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    )
-                  })}
-                  <span className="mx-1 h-4 w-px bg-white/[0.08]" />
-                  {VOTE_STAR_FILTERS.map((opt) => {
-                    const isSelected = voteSortMode === opt.id
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setVoteSortMode(opt.id)}
-                        className={`shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
-                          isSelected
-                            ? 'bg-[#4A4259] text-white'
-                            : 'text-zinc-400 hover:text-zinc-200'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    )
-                  })}
-                </div>
-
-                {!votesQuery.isPending && votedReleases.length > 0 && (
-                  <span className="text-xs font-medium text-zinc-400">
-                    {votesQuery.hasNextPage
-                      ? `${votedReleases.length}+ оценок`
-                      : pluralize(votedReleases.length, 'оценка', 'оценки', 'оценок')}
-                  </span>
-                )}
-              </div>
-
-              {votesQuery.isPending && votedReleases.length === 0 ? (
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-                  {Array.from({ length: 10 }, (_, idx) => (
-                    <div
-                      key={idx}
-                      className="aspect-[2/3] animate-pulse rounded-2xl border border-white/[0.08] bg-[#18181B]"
-                    />
-                  ))}
-                </div>
-              ) : votedReleases.length === 0 ? (
-                <EmptyTabState
-                  message={
-                    !isOwnProfile && profile.is_stats_hidden
-                      ? 'Пользователь скрыл свои оценки'
-                      : 'Нет данных для отображения'
-                  }
+          <AnimatePresence mode="wait" initial={false} custom={effectiveTabDirection}>
+            <motion.div
+              key={activeTab}
+              custom={effectiveTabDirection}
+              variants={TAB_CONTENT_VARIANTS}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              transition={TAB_CONTENT_TRANSITION}
+            >
+              {activeTab === 'stats' && (
+                <ProfileStatsTab
+                  profile={profile}
+                  isOwnProfile={isOwnProfile}
+                  onOpenRelease={onOpenRelease}
+                  onOpenBookmarks={onOpenBookmarks}
                 />
-              ) : (
-                <div className="space-y-5">
-                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-                    {votedReleases.map((release) => (
-                      <VoteCard key={release.id} release={release} onOpenRelease={onOpenRelease} />
-                    ))}
+              )}
+
+              {activeTab === 'votes' && (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-white/[0.08] bg-[#18181B] p-1">
+                      {VOTE_SORT_OPTIONS.map((opt) => {
+                        const isSelected = voteSortMode === opt.id
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setVoteSortMode(opt.id)}
+                            className={`shrink-0 cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                              isSelected
+                                ? 'bg-[#4A4259] text-white'
+                                : 'text-zinc-400 hover:text-zinc-200'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        )
+                      })}
+                      <span className="mx-1 h-4 w-px bg-white/[0.08]" />
+                      {VOTE_STAR_FILTERS.map((opt) => {
+                        const isSelected = voteSortMode === opt.id
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setVoteSortMode(opt.id)}
+                            className={`shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
+                              isSelected
+                                ? 'bg-[#4A4259] text-white'
+                                : 'text-zinc-400 hover:text-zinc-200'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+
+                    {!votesQuery.isPending && votedReleases.length > 0 && (
+                      <span className="text-xs font-medium text-zinc-400">
+                        {votesQuery.hasNextPage
+                          ? `${votedReleases.length}+ оценок`
+                          : pluralize(votedReleases.length, 'оценка', 'оценки', 'оценок')}
+                      </span>
+                    )}
                   </div>
-                  {votesQuery.hasNextPage && (
-                    <div className="flex justify-center">
-                      <button
-                        type="button"
-                        disabled={votesQuery.isFetchingNextPage}
-                        onClick={() => {
-                          void votesQuery.fetchNextPage()
-                        }}
-                        className="inline-flex w-full max-w-xs cursor-pointer items-center justify-center gap-2 rounded-full border border-white/[0.1] bg-[#18181B] px-6 py-2.5 text-xs font-medium text-zinc-100 transition-colors hover:bg-[#222226] disabled:opacity-60"
-                      >
-                        {votesQuery.isFetchingNextPage ? (
-                          <>
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            Загрузка...
-                          </>
-                        ) : (
-                          'Все оценки — показать ещё'
-                        )}
-                      </button>
+
+                  {votesQuery.isPending && votedReleases.length === 0 ? (
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                      {Array.from({ length: 10 }, (_, idx) => (
+                        <div
+                          key={idx}
+                          className="aspect-[2/3] animate-pulse rounded-2xl border border-white/[0.08] bg-[#18181B]"
+                        />
+                      ))}
+                    </div>
+                  ) : votedReleases.length === 0 ? (
+                    <EmptyTabState
+                      message={
+                        !isOwnProfile && profile.is_stats_hidden
+                          ? 'Пользователь скрыл свои оценки'
+                          : 'Нет данных для отображения'
+                      }
+                    />
+                  ) : (
+                    <div className="space-y-5">
+                      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                        {votedReleases.map((release) => (
+                          <VoteCard
+                            key={release.id}
+                            release={release}
+                            onOpenRelease={onOpenRelease}
+                          />
+                        ))}
+                      </div>
+                      {votesQuery.hasNextPage && (
+                        <div className="flex justify-center">
+                          <button
+                            type="button"
+                            disabled={votesQuery.isFetchingNextPage}
+                            onClick={() => {
+                              void votesQuery.fetchNextPage()
+                            }}
+                            className="inline-flex w-full max-w-xs cursor-pointer items-center justify-center gap-2 rounded-full border border-white/[0.1] bg-[#18181B] px-6 py-2.5 text-xs font-medium text-zinc-100 transition-colors hover:bg-[#222226] disabled:opacity-60"
+                          >
+                            {votesQuery.isFetchingNextPage ? (
+                              <>
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                Загрузка...
+                              </>
+                            ) : (
+                              'Все оценки — показать ещё'
+                            )}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
               )}
-            </div>
-          )}
 
-          {activeTab === 'collections' &&
-            (collectionsQuery.isPending ? (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {Array.from({ length: 6 }, (_, idx) => (
-                  <div
-                    key={idx}
-                    className="h-56 animate-pulse rounded-2xl border border-white/[0.08] bg-[#18181B]"
-                  />
-                ))}
-              </div>
-            ) : collections.length === 0 ? (
-              <EmptyTabState
-                message={
-                  !isOwnProfile && profile.is_counts_hidden
-                    ? 'Пользователь скрыл свои коллекции'
-                    : 'Нет данных для отображения'
-                }
-              />
-            ) : (
-              <div className="space-y-5">
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                  {collections.map((collection) => (
-                    <CollectionCard
-                      key={collection.id}
-                      collection={collection}
-                      onSelect={onOpenCollection}
-                    />
-                  ))}
-                </div>
-                {collectionsQuery.hasNextPage && (
-                  <div className="flex justify-center">
-                    <button
-                      type="button"
-                      disabled={collectionsQuery.isFetchingNextPage}
-                      onClick={() => {
-                        void collectionsQuery.fetchNextPage()
-                      }}
-                      className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/[0.1] bg-[#18181B] px-6 py-2 text-xs font-medium text-zinc-200 hover:bg-[#222226] disabled:opacity-60"
-                    >
-                      {collectionsQuery.isFetchingNextPage ? (
-                        <>
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          Загрузка...
-                        </>
-                      ) : (
-                        'Показать ещё'
-                      )}
-                    </button>
+              {activeTab === 'collections' &&
+                (collectionsQuery.isPending ? (
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    {Array.from({ length: 6 }, (_, idx) => (
+                      <div
+                        key={idx}
+                        className="h-56 animate-pulse rounded-2xl border border-white/[0.08] bg-[#18181B]"
+                      />
+                    ))}
                   </div>
-                )}
-              </div>
-            ))}
-
-          {activeTab === 'comments' &&
-            (commentsQuery.isPending ? (
-              <div className="space-y-3">
-                {Array.from({ length: 4 }, (_, idx) => (
-                  <div
-                    key={idx}
-                    className="h-28 animate-pulse rounded-2xl border border-white/[0.08] bg-[#18181B]"
+                ) : collections.length === 0 ? (
+                  <EmptyTabState
+                    message={
+                      !isOwnProfile && profile.is_counts_hidden
+                        ? 'Пользователь скрыл свои коллекции'
+                        : 'Нет данных для отображения'
+                    }
                   />
-                ))}
-              </div>
-            ) : comments.length === 0 ? (
-              <EmptyTabState
-                message={
-                  !isOwnProfile && profile.is_counts_hidden
-                    ? 'Пользователь скрыл свои комментарии'
-                    : 'Нет данных для отображения'
-                }
-              />
-            ) : (
-              <div className="space-y-3">
-                {comments.map((comment) => (
-                  <ProfileCommentCard
-                    key={comment.id}
-                    comment={comment}
-                    isRevealed={revealedSpoilers.has(comment.id)}
-                    onReveal={handleRevealSpoiler}
-                    onOpenRelease={onOpenRelease}
-                  />
-                ))}
-                {commentsQuery.hasNextPage && (
-                  <div className="flex justify-center pt-2">
-                    <button
-                      type="button"
-                      disabled={commentsQuery.isFetchingNextPage}
-                      onClick={() => {
-                        void commentsQuery.fetchNextPage()
-                      }}
-                      className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/[0.1] bg-[#18181B] px-6 py-2 text-xs font-medium text-zinc-200 hover:bg-[#222226] disabled:opacity-60"
-                    >
-                      {commentsQuery.isFetchingNextPage ? (
-                        <>
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          Загрузка...
-                        </>
-                      ) : (
-                        'Показать ещё'
-                      )}
-                    </button>
+                ) : (
+                  <div className="space-y-5">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                      {collections.map((collection) => (
+                        <CollectionCard
+                          key={collection.id}
+                          collection={collection}
+                          onSelect={onOpenCollection}
+                        />
+                      ))}
+                    </div>
+                    {collectionsQuery.hasNextPage && (
+                      <div className="flex justify-center">
+                        <button
+                          type="button"
+                          disabled={collectionsQuery.isFetchingNextPage}
+                          onClick={() => {
+                            void collectionsQuery.fetchNextPage()
+                          }}
+                          className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/[0.1] bg-[#18181B] px-6 py-2 text-xs font-medium text-zinc-200 hover:bg-[#222226] disabled:opacity-60"
+                        >
+                          {collectionsQuery.isFetchingNextPage ? (
+                            <>
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              Загрузка...
+                            </>
+                          ) : (
+                            'Показать ещё'
+                          )}
+                        </button>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            ))}
-
-          {activeTab === 'videos' &&
-            (videosQuery.isPending ? (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {Array.from({ length: 6 }, (_, idx) => (
-                  <div
-                    key={idx}
-                    className="h-48 animate-pulse rounded-2xl border border-white/[0.08] bg-[#18181B]"
-                  />
                 ))}
-              </div>
-            ) : videos.length === 0 ? (
-              <EmptyTabState
-                message={
-                  !isOwnProfile && profile.is_counts_hidden
-                    ? 'Пользователь скрыл свои видео'
-                    : 'Нет данных для отображения'
-                }
-              />
-            ) : (
-              <div className="space-y-5">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {videos.map((video) => (
-                    <ProfileVideoCard key={video.id} video={video} />
-                  ))}
-                </div>
-                {videosQuery.hasNextPage && (
-                  <div className="flex justify-center">
-                    <button
-                      type="button"
-                      disabled={videosQuery.isFetchingNextPage}
-                      onClick={() => {
-                        void videosQuery.fetchNextPage()
-                      }}
-                      className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/[0.1] bg-[#18181B] px-6 py-2 text-xs font-medium text-zinc-200 hover:bg-[#222226] disabled:opacity-60"
-                    >
-                      {videosQuery.isFetchingNextPage ? (
-                        <>
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          Загрузка...
-                        </>
-                      ) : (
-                        'Показать ещё'
-                      )}
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
 
-          {activeTab === 'badges' && (
-            <ProfileBadgesTab profile={profile} isOwnProfile={isOwnProfile} onNotify={showToast} />
-          )}
+              {activeTab === 'comments' &&
+                (commentsQuery.isPending ? (
+                  <div className="space-y-3">
+                    {Array.from({ length: 4 }, (_, idx) => (
+                      <div
+                        key={idx}
+                        className="h-28 animate-pulse rounded-2xl border border-white/[0.08] bg-[#18181B]"
+                      />
+                    ))}
+                  </div>
+                ) : comments.length === 0 ? (
+                  <EmptyTabState
+                    message={
+                      !isOwnProfile && profile.is_counts_hidden
+                        ? 'Пользователь скрыл свои комментарии'
+                        : 'Нет данных для отображения'
+                    }
+                  />
+                ) : (
+                  <div className="space-y-3">
+                    {comments.map((comment) => (
+                      <ProfileCommentCard
+                        key={comment.id}
+                        comment={comment}
+                        isRevealed={revealedSpoilers.has(comment.id)}
+                        onReveal={handleRevealSpoiler}
+                        onOpenRelease={onOpenRelease}
+                      />
+                    ))}
+                    {commentsQuery.hasNextPage && (
+                      <div className="flex justify-center pt-2">
+                        <button
+                          type="button"
+                          disabled={commentsQuery.isFetchingNextPage}
+                          onClick={() => {
+                            void commentsQuery.fetchNextPage()
+                          }}
+                          className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/[0.1] bg-[#18181B] px-6 py-2 text-xs font-medium text-zinc-200 hover:bg-[#222226] disabled:opacity-60"
+                        >
+                          {commentsQuery.isFetchingNextPage ? (
+                            <>
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              Загрузка...
+                            </>
+                          ) : (
+                            'Показать ещё'
+                          )}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+
+              {activeTab === 'videos' &&
+                (videosQuery.isPending ? (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {Array.from({ length: 6 }, (_, idx) => (
+                      <div
+                        key={idx}
+                        className="h-48 animate-pulse rounded-2xl border border-white/[0.08] bg-[#18181B]"
+                      />
+                    ))}
+                  </div>
+                ) : videos.length === 0 ? (
+                  <EmptyTabState
+                    message={
+                      !isOwnProfile && profile.is_counts_hidden
+                        ? 'Пользователь скрыл свои видео'
+                        : 'Нет данных для отображения'
+                    }
+                  />
+                ) : (
+                  <div className="space-y-5">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {videos.map((video) => (
+                        <ProfileVideoCard key={video.id} video={video} />
+                      ))}
+                    </div>
+                    {videosQuery.hasNextPage && (
+                      <div className="flex justify-center">
+                        <button
+                          type="button"
+                          disabled={videosQuery.isFetchingNextPage}
+                          onClick={() => {
+                            void videosQuery.fetchNextPage()
+                          }}
+                          className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/[0.1] bg-[#18181B] px-6 py-2 text-xs font-medium text-zinc-200 hover:bg-[#222226] disabled:opacity-60"
+                        >
+                          {videosQuery.isFetchingNextPage ? (
+                            <>
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              Загрузка...
+                            </>
+                          ) : (
+                            'Показать ещё'
+                          )}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+
+              {activeTab === 'badges' && (
+                <ProfileBadgesTab
+                  profile={profile}
+                  isOwnProfile={isOwnProfile}
+                  onNotify={showToast}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
         </div>
       </div>
 
-      {toast && (
-        <div className="pointer-events-none fixed right-6 bottom-6 z-50 rounded-full border border-white/[0.12] bg-[#222226] px-4 py-2.5 text-xs font-medium text-white shadow-2xl">
-          {toast}
-        </div>
-      )}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: 12, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.96 }}
+            transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
+            className="pointer-events-none fixed right-6 bottom-6 z-50 rounded-full border border-white/[0.12] bg-[#222226] px-4 py-2.5 text-xs font-medium text-white shadow-2xl"
+          >
+            {toast}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <FriendsModal
         open={friendsOpen}

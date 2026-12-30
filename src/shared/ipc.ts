@@ -52,6 +52,8 @@ import type {
 import type {
   Release,
   ReleaseComment,
+  ReleaseCommentAddPayload,
+  ReleaseCommentAddResponse,
   ReleaseCommentSort,
   ReleaseDetailsResponse,
   ReleaseFilterRequest,
@@ -101,6 +103,7 @@ export const IPC_CHANNELS = {
   RELEASE_GET: 'release:get',
   RELEASE_RELATED: 'release:related',
   RELEASE_COMMENTS: 'release:comments',
+  RELEASE_ADD_COMMENT: 'release:addComment',
   RELEASE_VIDEOS: 'release:videos',
   RELEASE_SET_LIST_STATUS: 'release:setListStatus',
   RELEASE_TOGGLE_FAVORITE: 'release:toggleFavorite',
@@ -242,6 +245,10 @@ export interface AnixartApi {
     page: number,
     sort?: ReleaseCommentSort
   ) => Promise<IpcResult<AnixartPageableResponse<ReleaseComment>>>
+  addReleaseComment: (
+    releaseId: number,
+    payload: ReleaseCommentAddPayload
+  ) => Promise<IpcResult<ReleaseCommentAddResponse>>
   getReleaseVideos: (releaseId: number) => Promise<IpcResult<ReleaseVideosResponse>>
   setReleaseListStatus: (
     releaseId: number,

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import {
   AlertCircle,
   ChevronDown,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react'
 import type { AppIconId } from '@shared/types/settings'
 import { useSignIn, useSignInWithToken } from '../hooks/useAuth'
+import { MODAL_BACKDROP_TRANSITION, MODAL_CONTENT_TRANSITION } from '../utils/motion'
 import { AppLogo } from './AppLogo'
 
 interface AuthModalProps {
@@ -85,11 +87,21 @@ function AuthModalContent({
   }
 
   return (
-    <div
+    <motion.div
+      key="auth-modal-backdrop"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={MODAL_BACKDROP_TRANSITION}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
       onClick={onClose}
     >
-      <div
+      <motion.div
+        key="auth-modal-card"
+        initial={{ opacity: 0, scale: 0.95, y: 12 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 8 }}
+        transition={MODAL_CONTENT_TRANSITION}
         className="relative w-full max-w-md overflow-hidden rounded-3xl border border-white/[0.1] bg-[#141417] p-7 shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
@@ -152,7 +164,7 @@ function AuthModalContent({
           <button
             type="submit"
             disabled={isBusy || !login.trim() || !password}
-            className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#EAEAEA] px-6 py-3 text-sm font-semibold text-[#111113] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#EAEAEA] px-6 py-3 text-sm font-semibold text-[#111113] transition-all hover:bg-white active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {signIn.isPending ? (
               <>
@@ -238,14 +250,15 @@ function AuthModalContent({
         >
           Пропустить
         </button>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   )
 }
 
-export function AuthModal({ open, appIcon, onClose }: AuthModalProps): React.JSX.Element | null {
-  if (!open) {
-    return null
-  }
-  return <AuthModalContent appIcon={appIcon} onClose={onClose} />
+export function AuthModal({ open, appIcon, onClose }: AuthModalProps): React.JSX.Element {
+  return (
+    <AnimatePresence>
+      {open && <AuthModalContent appIcon={appIcon} onClose={onClose} />}
+    </AnimatePresence>
+  )
 }

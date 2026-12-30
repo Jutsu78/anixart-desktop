@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import {
   AlertCircle,
   ArrowLeft,
@@ -25,6 +26,7 @@ import {
 } from '../hooks/usePlayback'
 import { useEpisodes, useEpisodeSources, useEpisodeTypes } from '../hooks/useRelease'
 import { formatPlayerTime, formatViewsShort, pluralize } from '../utils/format'
+import { EASE_OUT_EXPO, MODAL_BACKDROP_TRANSITION, MODAL_CONTENT_TRANSITION } from '../utils/motion'
 import { VideoPlayerModal } from './VideoPlayerModal'
 
 export interface WatchInitialSelection {
@@ -466,11 +468,21 @@ function WatchModalContent({
     : releaseTitle
 
   return (
-    <div
+    <motion.div
+      key="watch-modal-backdrop"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={MODAL_BACKDROP_TRANSITION}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
       onClick={onClose}
     >
-      <div
+      <motion.div
+        key="watch-modal-card"
+        initial={{ opacity: 0, scale: 0.96, y: 12 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.96, y: 8 }}
+        transition={MODAL_CONTENT_TRANSITION}
         className="flex max-h-[86vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-[#141417] shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
@@ -790,48 +802,60 @@ function WatchModalContent({
           </div>
         )}
 
-        {pendingAskPosition !== null && (
-          <div
-            onClick={() => setPendingAskPosition(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
-          >
-            <div
-              onClick={(event) => event.stopPropagation()}
-              className="w-full max-w-xs rounded-3xl border border-white/[0.1] bg-[#18181B] p-5 shadow-2xl"
+        <AnimatePresence>
+          {pendingAskPosition !== null && (
+            <motion.div
+              key="watch-ask-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={MODAL_BACKDROP_TRANSITION}
+              onClick={() => setPendingAskPosition(null)}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
             >
-              <h3 className="text-sm font-semibold text-white">Выберите видеоплеер</h3>
-              <p className="mt-1 text-xs text-zinc-400">Как открыть выбранную серию?</p>
-              <div className="mt-4 flex flex-col gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const pos = pendingAskPosition
-                    setPendingAskPosition(null)
-                    setPlayerModeChoice('builtin')
-                    setPlayingPosition(pos)
-                  }}
-                  className="w-full cursor-pointer rounded-full bg-[#EAEAEA] px-4 py-2.5 text-xs font-semibold text-[#111113] hover:bg-white"
-                >
-                  Встроенный плеер
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const pos = pendingAskPosition
-                    setPendingAskPosition(null)
-                    setPlayerModeChoice('web')
-                    setPlayingPosition(pos)
-                  }}
-                  className="w-full cursor-pointer rounded-full border border-white/[0.1] bg-[#222226] px-4 py-2.5 text-xs font-medium text-zinc-100 hover:bg-[#2B2B31]"
-                >
-                  Веб-плеер (с AdBlock)
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+              <motion.div
+                key="watch-ask-card"
+                initial={{ opacity: 0, scale: 0.94, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 6 }}
+                transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
+                onClick={(event) => event.stopPropagation()}
+                className="w-full max-w-xs rounded-3xl border border-white/[0.1] bg-[#18181B] p-5 shadow-2xl"
+              >
+                <h3 className="text-sm font-semibold text-white">Выберите видеоплеер</h3>
+                <p className="mt-1 text-xs text-zinc-400">Как открыть выбранную серию?</p>
+                <div className="mt-4 flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const pos = pendingAskPosition
+                      setPendingAskPosition(null)
+                      setPlayerModeChoice('builtin')
+                      setPlayingPosition(pos)
+                    }}
+                    className="w-full cursor-pointer rounded-full bg-[#EAEAEA] px-4 py-2.5 text-xs font-semibold text-[#111113] transition-all hover:bg-white active:scale-[0.98]"
+                  >
+                    Встроенный плеер
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const pos = pendingAskPosition
+                      setPendingAskPosition(null)
+                      setPlayerModeChoice('web')
+                      setPlayingPosition(pos)
+                    }}
+                    className="w-full cursor-pointer rounded-full border border-white/[0.1] bg-[#222226] px-4 py-2.5 text-xs font-medium text-zinc-100 transition-all hover:bg-[#2B2B31] active:scale-[0.98]"
+                  >
+                    Веб-плеер (с AdBlock)
+                  </button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.div>
+    </motion.div>
   )
 }
 
@@ -843,19 +867,19 @@ export function WatchModal({
   initialSelection,
   serverLastViewPosition,
   onClose
-}: WatchModalProps): React.JSX.Element | null {
-  if (!open) {
-    return null
-  }
-
+}: WatchModalProps): React.JSX.Element {
   return (
-    <WatchModalContent
-      releaseId={releaseId}
-      releaseTitle={releaseTitle}
-      isAuthenticated={isAuthenticated}
-      initialSelection={initialSelection}
-      serverLastViewPosition={serverLastViewPosition}
-      onClose={onClose}
-    />
+    <AnimatePresence>
+      {open && (
+        <WatchModalContent
+          releaseId={releaseId}
+          releaseTitle={releaseTitle}
+          isAuthenticated={isAuthenticated}
+          initialSelection={initialSelection}
+          serverLastViewPosition={serverLastViewPosition}
+          onClose={onClose}
+        />
+      )}
+    </AnimatePresence>
   )
 }

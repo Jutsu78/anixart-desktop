@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import type { Release, ReleaseFilterRequest } from '@shared/types/release'
 import { AuthModal } from './components/AuthModal'
 import { FilterDrawer } from './components/FilterDrawer'
 import { FriendsModal } from './components/ProfileModals'
 import { Sidebar, type NavSection } from './components/Sidebar'
+import { SplashScreen } from './components/SplashScreen'
 import type { WatchInitialSelection } from './components/WatchModal'
 import { countActiveFilterFields, type HomeTabId } from './constants/catalog'
 import { useAuthSession, useSignOut } from './hooks/useAuth'
@@ -22,6 +24,7 @@ import { ReleasePage } from './pages/ReleasePage'
 import { SchedulePage } from './pages/SchedulePage'
 import { SearchPage } from './pages/SearchPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { EASE_OUT_EXPO, PAGE_TRANSITION } from './utils/motion'
 
 type OverlayView =
   | {
@@ -48,6 +51,7 @@ function App(): React.JSX.Element {
   const [isMyFriendsOpen, setIsMyFriendsOpen] = useState(false)
   const [viewStack, setViewStack] = useState<OverlayView[]>([])
   const [searchQuery, setSearchQuery] = useState('')
+  const [splashDismissed, setSplashDismissed] = useState(false)
 
   const appSettingsQuery = useAppSettings()
   const sessionQuery = useAuthSession()
@@ -55,8 +59,20 @@ function App(): React.JSX.Element {
   const randomRelease = useRandomRelease()
 
   const appSettings = appSettingsQuery.data ?? FALLBACK_APP_SETTINGS
+  const settingsReady = appSettingsQuery.isFetched || appSettingsQuery.isError
+  const showSplash = !splashDismissed && !(settingsReady && appSettings.resourceSaverMode)
   const activeHomeTab: HomeTabId = selectedHomeTab ?? appSettings.defaultHomeTab
   const bookmarksTab: BookmarksTabId = selectedBookmarksTab ?? appSettings.defaultBookmarksTab
+
+  useEffect(() => {
+    if (splashDismissed || !settingsReady || appSettings.resourceSaverMode) {
+      return
+    }
+    const timer = window.setTimeout(() => {
+      setSplashDismissed(true)
+    }, 600)
+    return () => window.clearTimeout(timer)
+  }, [splashDismissed, settingsReady, appSettings.resourceSaverMode])
 
   useEffect(() => {
     const root = document.documentElement
@@ -225,171 +241,214 @@ function App(): React.JSX.Element {
     })
   }
 
-  return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#0E0E10] text-zinc-100">
-      <Sidebar
-        activeSection={activeSection}
-        session={session}
-        appIcon={appSettings.appIcon}
-        compact={appSettings.compactSidebar}
-        onSelectSection={handleSelectSection}
+  const pageKey =
+    currentView?.kind === 'release'
+      ? `release-${currentView.releaseId}-${currentView.autoContinueSelection ? 'continue' : 'view'}`
+      : currentView?.kind === 'profile'
+        ? `profile-${currentView.profileId}`
+        : currentView?.kind === 'edit-profile'
+          ? 'edit-profile'
+          : currentView?.kind === 'popular'
+            ? 'popular'
+            : currentView?.kind === 'schedule'
+              ? 'schedule'
+              : currentView?.kind === 'collections'
+                ? 'collections'
+                : currentView?.kind === 'collection'
+                  ? `collection-${currentView.collectionId}`
+                  : currentView?.kind === 'discover-list'
+                    ? `discover-list-${currentView.mode}`
+                    : `section-${activeSection}`
+
+  const renderedPage =
+    currentView?.kind === 'release' ? (
+      <ReleasePage
+        releaseId={currentView.releaseId}
+        isAuthenticated={isAuthenticated}
+        autoContinueSelection={currentView.autoContinueSelection}
+        onOpenAuth={() => setIsAuthOpen(true)}
+        onBack={handlePopView}
+        onOpenRelease={(id) => handleOpenReleaseById(id)}
+        onOpenProfile={handleOpenProfileById}
+        onOpenCollection={handleOpenCollectionById}
+        onSelectGenre={handleSelectGenre}
+        onRollRandom={currentView.isRandom ? () => handleRollRandom(true) : undefined}
+        isRollingRandom={randomRelease.isPending}
+      />
+    ) : currentView?.kind === 'profile' ? (
+      <ProfilePage
+        profileId={currentView.profileId}
+        currentUserId={currentUserId}
+        isAuthenticated={isAuthenticated}
+        canGoBack
+        onBack={handlePopView}
         onOpenAuth={() => setIsAuthOpen(true)}
         onOpenEditProfile={handleOpenEditProfile}
-        onOpenFriends={() => setIsMyFriendsOpen(true)}
-        onSignOut={handleSignOut}
+        onOpenRelease={(id) => handleOpenReleaseById(id)}
+        onOpenProfile={handleOpenProfileById}
+        onOpenCollection={handleOpenCollectionById}
+        onOpenBookmarks={handleOpenBookmarks}
       />
-
-      <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#0E0E10]">
-        {currentView?.kind === 'release' ? (
-          <ReleasePage
-            key={`release-${currentView.releaseId}-${currentView.autoContinueSelection ? 'continue' : 'view'}`}
-            releaseId={currentView.releaseId}
-            isAuthenticated={isAuthenticated}
-            autoContinueSelection={currentView.autoContinueSelection}
-            onOpenAuth={() => setIsAuthOpen(true)}
-            onBack={handlePopView}
-            onOpenRelease={(id) => handleOpenReleaseById(id)}
-            onOpenProfile={handleOpenProfileById}
-            onOpenCollection={handleOpenCollectionById}
-            onSelectGenre={handleSelectGenre}
-            onRollRandom={currentView.isRandom ? () => handleRollRandom(true) : undefined}
-            isRollingRandom={randomRelease.isPending}
-          />
-        ) : currentView?.kind === 'profile' ? (
-          <ProfilePage
-            key={`profile-${currentView.profileId}`}
-            profileId={currentView.profileId}
-            currentUserId={currentUserId}
-            isAuthenticated={isAuthenticated}
-            canGoBack
-            onBack={handlePopView}
-            onOpenAuth={() => setIsAuthOpen(true)}
-            onOpenEditProfile={handleOpenEditProfile}
-            onOpenRelease={(id) => handleOpenReleaseById(id)}
-            onOpenProfile={handleOpenProfileById}
-            onOpenCollection={handleOpenCollectionById}
-            onOpenBookmarks={handleOpenBookmarks}
-          />
-        ) : currentView?.kind === 'edit-profile' ? (
-          <EditProfilePage session={session} onBack={handlePopView} onSignOut={handleSignOut} />
-        ) : currentView?.kind === 'popular' ? (
-          <PopularPage onBack={handlePopView} onSelectRelease={handleSelectRelease} />
-        ) : currentView?.kind === 'schedule' ? (
-          <SchedulePage onBack={handlePopView} onOpenRelease={(id) => handleOpenReleaseById(id)} />
-        ) : currentView?.kind === 'collections' ? (
-          <CollectionsPage
-            isAuthenticated={isAuthenticated}
-            onBack={handlePopView}
-            onOpenAuth={() => setIsAuthOpen(true)}
-            onOpenCollection={handleOpenCollectionById}
-          />
-        ) : currentView?.kind === 'collection' ? (
-          <CollectionDetailPage
-            key={`collection-${currentView.collectionId}`}
-            collectionId={currentView.collectionId}
-            isAuthenticated={isAuthenticated}
-            onBack={handlePopView}
-            onOpenAuth={() => setIsAuthOpen(true)}
-            onOpenRelease={(id) => handleOpenReleaseById(id)}
-            onOpenProfile={handleOpenProfileById}
-          />
-        ) : currentView?.kind === 'discover-list' ? (
-          <DiscoverListPage
-            mode={currentView.mode}
-            onBack={handlePopView}
-            onSelectRelease={handleSelectRelease}
-          />
-        ) : activeSection === 'home' ? (
-          <HomePage
-            activeTab={activeHomeTab}
-            customFilter={customFilter}
-            onSelectTab={handleSelectHomeTab}
-            onOpenFilter={() => setIsFilterOpen(true)}
-            onResetFilter={() => setCustomFilter(null)}
-            onSelectRelease={handleSelectRelease}
-            onOpenReleaseById={(id) => handleOpenReleaseById(id)}
-            onContinueRelease={(id, selection) => handleOpenReleaseById(id, false, selection)}
-          />
-        ) : activeSection === 'search' ? (
-          <SearchPage
-            query={searchQuery}
-            onQueryChange={setSearchQuery}
-            onOpenFilter={() => setIsFilterOpen(true)}
-            onSelectRelease={handleSelectRelease}
-          />
-        ) : activeSection === 'bookmarks' ? (
-          <BookmarksPage
-            isAuthenticated={isAuthenticated}
-            activeTab={bookmarksTab}
-            onSelectTab={setSelectedBookmarksTab}
-            onOpenAuth={() => setIsAuthOpen(true)}
-            onSelectRelease={handleSelectRelease}
-            onOpenReleaseById={(id) => handleOpenReleaseById(id)}
-            onContinueRelease={(id, selection) => handleOpenReleaseById(id, false, selection)}
-            onSelectRandomRelease={handleSelectRandomRelease}
-            onOpenCollection={handleOpenCollectionById}
-            onOpenCollectionsCatalog={() => handlePushView({ kind: 'collections' })}
-          />
-        ) : activeSection === 'settings' ? (
-          <SettingsPage isAuthenticated={isAuthenticated} onOpenAuth={() => setIsAuthOpen(true)} />
-        ) : activeSection === 'profile' ? (
-          <ProfilePage
-            key={`my-profile-${currentUserId ?? 'guest'}`}
-            profileId={isAuthenticated ? currentUserId : null}
-            currentUserId={currentUserId}
-            isAuthenticated={isAuthenticated}
-            canGoBack={false}
-            onBack={handlePopView}
-            onOpenAuth={() => setIsAuthOpen(true)}
-            onOpenEditProfile={handleOpenEditProfile}
-            onOpenRelease={(id) => handleOpenReleaseById(id)}
-            onOpenProfile={handleOpenProfileById}
-            onOpenCollection={handleOpenCollectionById}
-            onOpenBookmarks={handleOpenBookmarks}
-          />
-        ) : (
-          <DiscoverPage
-            isAuthenticated={isAuthenticated}
-            isRollingRandom={randomRelease.isPending}
-            onOpenAuth={() => setIsAuthOpen(true)}
-            onOpenRelease={(id) => handleOpenReleaseById(id)}
-            onOpenProfile={handleOpenProfileById}
-            onOpenCollection={handleOpenCollectionById}
-            onOpenPopular={() => handlePushView({ kind: 'popular' })}
-            onOpenSchedule={() => handlePushView({ kind: 'schedule' })}
-            onOpenCollections={() => handlePushView({ kind: 'collections' })}
-            onOpenFilter={() => setIsFilterOpen(true)}
-            onRollRandom={() => handleRollRandom(false)}
-            onOpenWatchingAll={() => handlePushView({ kind: 'discover-list', mode: 'watching' })}
-            onOpenRecommendationsAll={() =>
-              handlePushView({ kind: 'discover-list', mode: 'recommendations' })
-            }
-          />
-        )}
-      </main>
-
-      <FilterDrawer
-        open={isFilterOpen}
-        initialFilter={customFilter ?? {}}
-        onClose={() => setIsFilterOpen(false)}
-        onApply={handleApplyFilter}
-        onReset={handleResetFilter}
+    ) : currentView?.kind === 'edit-profile' ? (
+      <EditProfilePage session={session} onBack={handlePopView} onSignOut={handleSignOut} />
+    ) : currentView?.kind === 'popular' ? (
+      <PopularPage onBack={handlePopView} onSelectRelease={handleSelectRelease} />
+    ) : currentView?.kind === 'schedule' ? (
+      <SchedulePage onBack={handlePopView} onOpenRelease={(id) => handleOpenReleaseById(id)} />
+    ) : currentView?.kind === 'collections' ? (
+      <CollectionsPage
+        isAuthenticated={isAuthenticated}
+        onBack={handlePopView}
+        onOpenAuth={() => setIsAuthOpen(true)}
+        onOpenCollection={handleOpenCollectionById}
       />
-
-      <AuthModal
-        open={isAuthOpen}
-        appIcon={appSettings.appIcon}
-        onClose={() => setIsAuthOpen(false)}
-      />
-
-      <FriendsModal
-        open={isMyFriendsOpen}
-        profileId={currentUserId}
-        title="Мои друзья"
-        onClose={() => setIsMyFriendsOpen(false)}
+    ) : currentView?.kind === 'collection' ? (
+      <CollectionDetailPage
+        collectionId={currentView.collectionId}
+        isAuthenticated={isAuthenticated}
+        onBack={handlePopView}
+        onOpenAuth={() => setIsAuthOpen(true)}
+        onOpenRelease={(id) => handleOpenReleaseById(id)}
         onOpenProfile={handleOpenProfileById}
       />
-    </div>
+    ) : currentView?.kind === 'discover-list' ? (
+      <DiscoverListPage
+        mode={currentView.mode}
+        onBack={handlePopView}
+        onSelectRelease={handleSelectRelease}
+      />
+    ) : activeSection === 'home' ? (
+      <HomePage
+        activeTab={activeHomeTab}
+        customFilter={customFilter}
+        onSelectTab={handleSelectHomeTab}
+        onOpenFilter={() => setIsFilterOpen(true)}
+        onResetFilter={() => setCustomFilter(null)}
+        onSelectRelease={handleSelectRelease}
+        onOpenReleaseById={(id) => handleOpenReleaseById(id)}
+        onContinueRelease={(id, selection) => handleOpenReleaseById(id, false, selection)}
+      />
+    ) : activeSection === 'search' ? (
+      <SearchPage
+        query={searchQuery}
+        onQueryChange={setSearchQuery}
+        onOpenFilter={() => setIsFilterOpen(true)}
+        onSelectRelease={handleSelectRelease}
+      />
+    ) : activeSection === 'bookmarks' ? (
+      <BookmarksPage
+        isAuthenticated={isAuthenticated}
+        activeTab={bookmarksTab}
+        onSelectTab={setSelectedBookmarksTab}
+        onOpenAuth={() => setIsAuthOpen(true)}
+        onSelectRelease={handleSelectRelease}
+        onOpenReleaseById={(id) => handleOpenReleaseById(id)}
+        onContinueRelease={(id, selection) => handleOpenReleaseById(id, false, selection)}
+        onSelectRandomRelease={handleSelectRandomRelease}
+        onOpenCollection={handleOpenCollectionById}
+        onOpenCollectionsCatalog={() => handlePushView({ kind: 'collections' })}
+      />
+    ) : activeSection === 'settings' ? (
+      <SettingsPage isAuthenticated={isAuthenticated} onOpenAuth={() => setIsAuthOpen(true)} />
+    ) : activeSection === 'profile' ? (
+      <ProfilePage
+        key={`my-profile-${currentUserId ?? 'guest'}`}
+        profileId={isAuthenticated ? currentUserId : null}
+        currentUserId={currentUserId}
+        isAuthenticated={isAuthenticated}
+        canGoBack={false}
+        onBack={handlePopView}
+        onOpenAuth={() => setIsAuthOpen(true)}
+        onOpenEditProfile={handleOpenEditProfile}
+        onOpenRelease={(id) => handleOpenReleaseById(id)}
+        onOpenProfile={handleOpenProfileById}
+        onOpenCollection={handleOpenCollectionById}
+        onOpenBookmarks={handleOpenBookmarks}
+      />
+    ) : (
+      <DiscoverPage
+        isAuthenticated={isAuthenticated}
+        isRollingRandom={randomRelease.isPending}
+        onOpenAuth={() => setIsAuthOpen(true)}
+        onOpenRelease={(id) => handleOpenReleaseById(id)}
+        onOpenProfile={handleOpenProfileById}
+        onOpenCollection={handleOpenCollectionById}
+        onOpenPopular={() => handlePushView({ kind: 'popular' })}
+        onOpenSchedule={() => handlePushView({ kind: 'schedule' })}
+        onOpenCollections={() => handlePushView({ kind: 'collections' })}
+        onOpenFilter={() => setIsFilterOpen(true)}
+        onRollRandom={() => handleRollRandom(false)}
+        onOpenWatchingAll={() => handlePushView({ kind: 'discover-list', mode: 'watching' })}
+        onOpenRecommendationsAll={() =>
+          handlePushView({ kind: 'discover-list', mode: 'recommendations' })
+        }
+      />
+    )
+
+  return (
+    <MotionConfig reducedMotion={appSettings.resourceSaverMode ? 'always' : 'user'}>
+      <motion.div
+        initial={appSettings.resourceSaverMode ? false : { opacity: 0 }}
+        animate={{ opacity: showSplash ? 0.35 : 1 }}
+        transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
+        className="flex h-screen w-screen overflow-hidden bg-[#0E0E10] text-zinc-100"
+      >
+        <Sidebar
+          activeSection={activeSection}
+          session={session}
+          appIcon={appSettings.appIcon}
+          compact={appSettings.compactSidebar}
+          onSelectSection={handleSelectSection}
+          onOpenAuth={() => setIsAuthOpen(true)}
+          onOpenEditProfile={handleOpenEditProfile}
+          onOpenFriends={() => setIsMyFriendsOpen(true)}
+          onSignOut={handleSignOut}
+        />
+
+        <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#0E0E10]">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={pageKey}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4, transition: { duration: 0.1 } }}
+              transition={PAGE_TRANSITION}
+              className="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
+            >
+              {renderedPage}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+
+        <FilterDrawer
+          open={isFilterOpen}
+          initialFilter={customFilter ?? {}}
+          onClose={() => setIsFilterOpen(false)}
+          onApply={handleApplyFilter}
+          onReset={handleResetFilter}
+        />
+
+        <AuthModal
+          open={isAuthOpen}
+          appIcon={appSettings.appIcon}
+          onClose={() => setIsAuthOpen(false)}
+        />
+
+        <FriendsModal
+          open={isMyFriendsOpen}
+          profileId={currentUserId}
+          title="Мои друзья"
+          onClose={() => setIsMyFriendsOpen(false)}
+          onOpenProfile={handleOpenProfileById}
+        />
+      </motion.div>
+
+      <SplashScreen
+        visible={showSplash}
+        appIcon={appSettings.appIcon}
+        resourceSaverMode={appSettings.resourceSaverMode}
+      />
+    </MotionConfig>
   )
 }
 

@@ -5,7 +5,11 @@ import type { BookmarkListStatus, BookmarkSort } from '@shared/types/auth'
 import type { CollectionSort, CreateCollectionPayload } from '@shared/types/discover'
 import type { PlaybackSettings, SaveProgressPayload } from '@shared/types/player'
 import type { PrivacyField, PrivacyLevel, ProfileSocialEditPayload } from '@shared/types/profile'
-import type { ReleaseCommentSort, ReleaseFilterRequest } from '@shared/types/release'
+import type {
+  ReleaseCommentAddPayload,
+  ReleaseCommentSort,
+  ReleaseFilterRequest
+} from '@shared/types/release'
 import type { AppSettings, NotificationPrefKey } from '@shared/types/settings'
 
 const anixart: AnixartApi = {
@@ -59,6 +63,8 @@ const anixart: AnixartApi = {
     ipcRenderer.invoke(IPC_CHANNELS.RELEASE_RELATED, relatedId, page),
   getReleaseComments: (releaseId: number, page: number, sort?: ReleaseCommentSort) =>
     ipcRenderer.invoke(IPC_CHANNELS.RELEASE_COMMENTS, releaseId, page, sort),
+  addReleaseComment: (releaseId: number, payload: ReleaseCommentAddPayload) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RELEASE_ADD_COMMENT, releaseId, payload),
   getReleaseVideos: (releaseId: number) =>
     ipcRenderer.invoke(IPC_CHANNELS.RELEASE_VIDEOS, releaseId),
   setReleaseListStatus: (

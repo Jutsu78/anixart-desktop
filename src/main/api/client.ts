@@ -45,6 +45,8 @@ import type {
 import type {
   Release,
   ReleaseComment,
+  ReleaseCommentAddPayload,
+  ReleaseCommentAddResponse,
   ReleaseCommentSort,
   ReleaseDetailsResponse,
   ReleaseFilterRequest,
@@ -862,6 +864,21 @@ export class AnixartClient {
         query: { sort }
       }
     )
+  }
+
+  addReleaseComment(
+    releaseId: number,
+    payload: ReleaseCommentAddPayload
+  ): Promise<ReleaseCommentAddResponse> {
+    return this.request<ReleaseCommentAddResponse>(ANIXART_ENDPOINTS.releaseCommentAdd(releaseId), {
+      method: 'POST',
+      body: {
+        message: payload.message,
+        parentCommentId: payload.parentCommentId ?? null,
+        replyToProfileId: payload.replyToProfileId ?? null,
+        spoiler: Boolean(payload.spoiler)
+      }
+    })
   }
 
   getReleaseVideos(releaseId: number): Promise<ReleaseVideosResponse> {

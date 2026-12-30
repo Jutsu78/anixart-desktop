@@ -1,4 +1,5 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { SlidersHorizontal, X } from 'lucide-react'
 import type { Release, ReleaseFilterRequest } from '@shared/types/release'
 import { CatalogGrid } from '../components/CatalogGrid'
@@ -15,6 +16,7 @@ import {
   type HomeTabId
 } from '../constants/catalog'
 import { flattenUniqueReleases, useFilterReleases } from '../hooks/useCatalog'
+import { PILL_SPRING, TAB_CONTENT_TRANSITION, TAB_CONTENT_VARIANTS } from '../utils/motion'
 
 interface HomePageProps {
   activeTab: HomeTabId
@@ -85,6 +87,9 @@ export function HomePage({
   onOpenReleaseById,
   onContinueRelease
 }: HomePageProps): React.JSX.Element {
+  const [slideDirection, setSlideDirection] = useState(0)
+  const shouldReduceMotion = useReducedMotion()
+
   const activePreset = useMemo(
     () => HOME_TAB_PRESETS.find((preset) => preset.id === activeTab) ?? HOME_TAB_PRESETS[0],
     [activeTab]
@@ -100,6 +105,19 @@ export function HomePage({
   const query = useFilterReleases(effectiveFilter)
   const releases = useMemo(() => flattenUniqueReleases(query.data?.pages), [query.data?.pages])
 
+  const handleSelectTab = (nextTab: HomeTabId): void => {
+    const prevIndex = HOME_TAB_PRESETS.findIndex((preset) => preset.id === activeTab)
+    const nextIndex = HOME_TAB_PRESETS.findIndex((preset) => preset.id === nextTab)
+    if (prevIndex !== -1 && nextIndex !== -1 && prevIndex !== nextIndex) {
+      setSlideDirection(nextIndex > prevIndex ? 1 : -1)
+    } else {
+      setSlideDirection(0)
+    }
+    onSelectTab(nextTab)
+  }
+
+  const effectiveDirection = shouldReduceMotion ? 0 : slideDirection
+
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <header className="shrink-0 border-b border-white/[0.08] bg-[#0E0E10]/95 px-6 py-3.5 backdrop-blur-md">
@@ -112,14 +130,22 @@ export function HomePage({
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => onSelectTab(tab.id)}
-                  className={`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                  data-dark-surface={isSelected ? 'true' : undefined}
+                  onClick={() => handleSelectTab(tab.id)}
+                  className={`relative shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors active:scale-[0.98] ${
                     isSelected
-                      ? 'bg-[#4A4259] text-white'
+                      ? 'text-white'
                       : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100'
                   }`}
                 >
-                  {tab.label}
+                  {isSelected && (
+                    <motion.div
+                      layoutId="home-tab-pill"
+                      transition={PILL_SPRING}
+                      className="pointer-events-none absolute inset-0 rounded-full bg-[#4A4259]"
+                    />
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
                 </button>
               )
             })}
@@ -130,7 +156,7 @@ export function HomePage({
               <button
                 type="button"
                 onClick={onResetFilter}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/[0.1] bg-[#18181B] px-3.5 py-2 text-xs font-medium text-zinc-300 transition-colors hover:bg-[#222226] hover:text-white"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/[0.1] bg-[#18181B] px-3.5 py-2 text-xs font-medium text-zinc-300 transition-all hover:bg-[#222226] hover:text-white active:scale-[0.98]"
               >
                 <X className="h-3.5 w-3.5" />
                 Сбросить
@@ -140,7 +166,7 @@ export function HomePage({
             <button
               type="button"
               onClick={onOpenFilter}
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-medium transition-colors ${
+              className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-medium transition-all active:scale-[0.98] ${
                 customFilter
                   ? 'bg-[#4A4259] text-white hover:bg-[#584E6A]'
                   : 'border border-white/[0.08] bg-[#18181B] text-zinc-200 hover:bg-[#222226]'
@@ -171,26 +197,38 @@ export function HomePage({
         )}
       </header>
 
-      <div className="flex-1 overflow-y-auto px-6 py-5">
+      <div className="flex-1 overflow-x-hidden overflow-y-auto px-6 py-5">
         <ContinueBanner onOpenRelease={onOpenReleaseById} onContinueRelease={onContinueRelease} />
 
-        <CatalogGrid
-          releases={releases}
-          isLoading={query.isPending}
-          isError={query.isError}
-          errorMessage={query.error?.message}
-          hasNextPage={Boolean(query.hasNextPage)}
-          isFetchingNextPage={query.isFetchingNextPage}
-          emptyTitle="Ничего не найдено"
-          emptyDescription="Попробуйте изменить параметры фильтра или выбрать другую вкладку."
-          onRetry={() => {
-            void query.refetch()
-          }}
-          onLoadMore={() => {
-            void query.fetchNextPage()
-          }}
-          onSelectRelease={onSelectRelease}
-        />
+        <AnimatePresence mode="wait" initial={false} custom={effectiveDirection}>
+          <motion.div
+            key={customFilter ? `custom-${filterChips.join('|')}` : activeTab}
+            custom={effectiveDirection}
+            variants={TAB_CONTENT_VARIANTS}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={TAB_CONTENT_TRANSITION}
+          >
+            <CatalogGrid
+              releases={releases}
+              isLoading={query.isPending}
+              isError={query.isError}
+              errorMessage={query.error?.message}
+              hasNextPage={Boolean(query.hasNextPage)}
+              isFetchingNextPage={query.isFetchingNextPage}
+              emptyTitle="Ничего не найдено"
+              emptyDescription="Попробуйте изменить параметры фильтра или выбрать другую вкладку."
+              onRetry={() => {
+                void query.refetch()
+              }}
+              onLoadMore={() => {
+                void query.fetchNextPage()
+              }}
+              onSelectRelease={onSelectRelease}
+            />
+          </motion.div>
+        </AnimatePresence>
       </div>
     </div>
   )

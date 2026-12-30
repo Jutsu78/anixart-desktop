@@ -84,7 +84,7 @@ export function ReleaseCard({ release, onSelect }: ReleaseCardProps): React.JSX.
     <button
       type="button"
       onClick={() => onSelect(release)}
-      className="group flex w-full cursor-pointer gap-3.5 rounded-2xl border border-white/[0.08] bg-[#18181B] p-3 text-left transition-colors hover:border-white/[0.15] hover:bg-[#222226]"
+      className="group flex w-full cursor-pointer gap-3.5 rounded-2xl border border-white/[0.08] bg-[#18181B] p-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-white/[0.18] hover:bg-[#222226] hover:shadow-lg hover:shadow-black/25 active:scale-[0.985]"
     >
       <div className="relative aspect-[2/3] w-[104px] shrink-0 overflow-hidden rounded-xl bg-[#222226] sm:w-[112px]">
         {!imageLoaded && !imageError && release.image && (
@@ -102,7 +102,7 @@ export function ReleaseCard({ release, onSelect }: ReleaseCardProps): React.JSX.
             referrerPolicy="no-referrer"
             onLoad={() => setImageLoaded(true)}
             onError={() => setImageError(true)}
-            className={`h-full w-full object-cover transition-opacity duration-200 ${
+            className={`h-full w-full object-cover transition-all duration-200 group-hover:scale-[1.03] ${
               imageLoaded ? 'opacity-100' : 'opacity-0'
             }`}
           />
@@ -187,9 +187,9 @@ export function ReleaseGridCard({ release, onSelect }: ReleaseCardProps): React.
     <button
       type="button"
       onClick={() => onSelect(release)}
-      className="group flex w-full cursor-pointer flex-col text-left focus:outline-none"
+      className="group flex w-full cursor-pointer flex-col text-left transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.98] focus:outline-none"
     >
-      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#222226]">
+      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#222226] transition-all duration-200 group-hover:border-white/[0.2] group-hover:shadow-lg group-hover:shadow-black/30">
         {!imageLoaded && !imageError && release.image && (
           <div className="absolute inset-0 animate-pulse bg-[#28282E]" />
         )}
@@ -205,7 +205,7 @@ export function ReleaseGridCard({ release, onSelect }: ReleaseCardProps): React.
             referrerPolicy="no-referrer"
             onLoad={() => setImageLoaded(true)}
             onError={() => setImageError(true)}
-            className={`h-full w-full object-cover transition-all duration-200 group-hover:scale-105 ${
+            className={`h-full w-full object-cover transition-all duration-200 group-hover:scale-[1.03] ${
               imageLoaded ? 'opacity-100' : 'opacity-0'
             }`}
           />

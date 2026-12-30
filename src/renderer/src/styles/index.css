@@ -126,8 +126,8 @@ html[data-theme='light']
 html[data-theme='light']
   :not([data-player-overlay='true']):not([data-dark-surface='true'])
   .text-white:not(.bg-\[\#4A4259\]):not(.bg-red-500):not(.bg-\[\#E54D62\]):not(
-    [data-dark-surface='true'] *
-  ) {
+    [data-dark-surface='true']
+  ):not([data-dark-surface='true'] *) {
   color: #141418 !important;
 }
 

@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron'
 import { IPC_CHANNELS } from '@shared/ipc'
 import type { BookmarkListStatus } from '@shared/types/auth'
-import type { ReleaseCommentSort } from '@shared/types/release'
+import type { ReleaseCommentAddPayload, ReleaseCommentSort } from '@shared/types/release'
 import { anixartClient } from '../api/client'
 import { executeIpc } from './utils'
 
@@ -22,6 +22,12 @@ export function registerReleaseHandlers(): void {
     IPC_CHANNELS.RELEASE_COMMENTS,
     (_event, releaseId: number, page: number, sort: ReleaseCommentSort = 3) =>
       executeIpc(() => anixartClient.getReleaseComments(releaseId, page, sort))
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.RELEASE_ADD_COMMENT,
+    (_event, releaseId: number, payload: ReleaseCommentAddPayload) =>
+      executeIpc(() => anixartClient.addReleaseComment(releaseId, payload))
   )
 
   ipcMain.handle(IPC_CHANNELS.RELEASE_VIDEOS, (_event, releaseId: number) =>

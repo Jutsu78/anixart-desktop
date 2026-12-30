@@ -36,12 +36,12 @@ export function CollectionCard({
     <button
       type="button"
       onClick={() => onSelect(collection.id)}
-      className={`group flex cursor-pointer flex-col text-left focus:outline-none ${className}`}
+      className={`group flex cursor-pointer flex-col text-left transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.985] focus:outline-none ${className}`}
     >
       <div className="mx-4 h-1.5 rounded-t-xl bg-white/[0.06] transition-colors group-hover:bg-white/[0.1]" />
       <div className="mx-2 h-1.5 rounded-t-xl bg-white/[0.1] transition-colors group-hover:bg-white/[0.14]" />
 
-      <div className="flex flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#18181B] transition-colors group-hover:border-white/[0.16] group-hover:bg-[#222226]">
+      <div className="flex flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#18181B] transition-all duration-200 group-hover:border-white/[0.18] group-hover:bg-[#222226] group-hover:shadow-lg group-hover:shadow-black/25">
         <div className="relative aspect-video w-full overflow-hidden bg-[#222226]">
           {collection.image && !coverError ? (
             <img
@@ -51,10 +51,10 @@ export function CollectionCard({
               decoding="async"
               referrerPolicy="no-referrer"
               onError={() => setCoverError(true)}
-              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+              className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
             />
           ) : previewPosters.length > 0 ? (
-            <div className="grid h-full w-full grid-cols-3 gap-0.5 bg-[#141417]">
+            <div className="grid h-full w-full grid-cols-3 gap-0.5 bg-[#141417] transition-transform duration-200 group-hover:scale-[1.03]">
               {previewPosters.map((poster) => (
                 <img
                   key={poster}

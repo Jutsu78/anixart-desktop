@@ -1,8 +1,11 @@
 import {
   useInfiniteQuery,
+  useMutation,
   useQuery,
+  useQueryClient,
   type InfiniteData,
   type UseInfiniteQueryResult,
+  type UseMutationResult,
   type UseQueryResult
 } from '@tanstack/react-query'
 import type { AnixartPageableResponse } from '@shared/types/api'
@@ -10,6 +13,8 @@ import type { Episode, EpisodeSource, EpisodeType } from '@shared/types/episode'
 import type {
   Release,
   ReleaseComment,
+  ReleaseCommentAddPayload,
+  ReleaseCommentAddResponse,
   ReleaseCommentSort,
   ReleaseVideosResponse
 } from '@shared/types/release'
@@ -77,6 +82,25 @@ export function useReleaseComments(
         return allPages.length
       }
       return undefined
+    }
+  })
+}
+
+export function useAddReleaseComment(): UseMutationResult<
+  ReleaseCommentAddResponse,
+  Error,
+  { releaseId: number; payload: ReleaseCommentAddPayload }
+> {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async ({ releaseId, payload }) =>
+      unwrapIpcResult(await window.anixart.addReleaseComment(releaseId, payload)),
+    onSuccess: async (_data, variables) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['release', 'comments', variables.releaseId] }),
+        queryClient.invalidateQueries({ queryKey: ['release', 'details', variables.releaseId] })
+      ])
     }
   })
 }

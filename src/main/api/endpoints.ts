@@ -99,6 +99,7 @@ export const ANIXART_ENDPOINTS = {
   relatedReleases: (relatedId: number, page: number): string => `/related/${relatedId}/${page}`,
   releaseComments: (releaseId: number, page: number): string =>
     `/release/comment/all/${releaseId}/${page}`,
+  releaseCommentAdd: (releaseId: number): string => `/release/comment/add/${releaseId}`,
   releaseVideos: (releaseId: number): string => `/video/release/${releaseId}`,
   episodeTypes: (releaseId: number): string => `/episode/${releaseId}`,
   episodeSources: (releaseId: number, typeId: number): string => `/episode/${releaseId}/${typeId}`,

@@ -60,6 +60,17 @@ export interface ReleaseComment {
 
 export type ReleaseCommentSort = 1 | 2 | 3
 
+export interface ReleaseCommentAddPayload {
+  message: string
+  spoiler?: boolean
+  parentCommentId?: number | null
+  replyToProfileId?: number | null
+}
+
+export interface ReleaseCommentAddResponse extends AnixartResponse {
+  comment?: ReleaseComment | null
+}
+
 export interface ReleaseVideoCategory {
   id: number
   name: string

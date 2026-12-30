@@ -1,32 +1,31 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import {
   AlertCircle,
   ArrowLeft,
-  Bookmark,
-  Check,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Clock,
   ExternalLink,
-  Eye,
   Film,
   FolderPlus,
   Info,
   Loader2,
   MessageSquare,
   Mic,
-  PauseCircle,
   Play,
-  Plus,
   RefreshCw,
   Shuffle,
-  Star,
-  XCircle
+  Star
 } from 'lucide-react'
-import type { BookmarkListStatus } from '@shared/types/auth'
 import type { Release, ReleaseVideo } from '@shared/types/release'
 import { ReleaseCollectionsModal } from '../components/CollectionModals'
+import {
+  AnimatedFavoriteTile,
+  AnimatedStatusTile,
+  AnimatedValueSwap,
+  ListStatusBottomSheet,
+  ReleaseVoteModal
+} from '../components/ReleaseAnimations'
 import { ReleaseComments } from '../components/ReleaseComments'
 import { ReleaseFranchise } from '../components/ReleaseFranchise'
 import { ReleaseRatingsLists } from '../components/ReleaseRatingsLists'
@@ -45,7 +44,8 @@ import {
   useReleasePlaybackState
 } from '../hooks/usePlayback'
 import { useReleaseDetails, useReleaseVideos } from '../hooks/useRelease'
-import { BOOKMARK_STATUS_STYLES } from '../styles/theme'
+import { FALLBACK_APP_SETTINGS, useAppSettings } from '../hooks/useSettings'
+import { EASE_OUT_EXPO } from '../utils/motion'
 import { isAllowedReleaseVideo } from '../utils/videoFilter'
 import {
   formatAgeRating,
@@ -121,116 +121,6 @@ function extractServerLastView(release: Release): ServerLastViewInfo | null {
     sourceId,
     sourceName
   }
-}
-
-const LIST_STATUS_MENU = [
-  { id: 0 as const, label: 'Не смотрю', color: '#71717A', icon: Plus },
-  {
-    id: 1 as const,
-    label: BOOKMARK_STATUS_STYLES[1].label,
-    color: BOOKMARK_STATUS_STYLES[1].color,
-    icon: Eye
-  },
-  {
-    id: 2 as const,
-    label: BOOKMARK_STATUS_STYLES[2].label,
-    color: BOOKMARK_STATUS_STYLES[2].color,
-    icon: Clock
-  },
-  {
-    id: 3 as const,
-    label: BOOKMARK_STATUS_STYLES[3].label,
-    color: BOOKMARK_STATUS_STYLES[3].color,
-    icon: CheckCircle2
-  },
-  {
-    id: 4 as const,
-    label: BOOKMARK_STATUS_STYLES[4].label,
-    color: BOOKMARK_STATUS_STYLES[4].color,
-    icon: PauseCircle
-  },
-  {
-    id: 5 as const,
-    label: BOOKMARK_STATUS_STYLES[5].label,
-    color: BOOKMARK_STATUS_STYLES[5].color,
-    icon: XCircle
-  }
-] as const
-
-interface ListStatusBottomSheetProps {
-  open: boolean
-  activeStatusId: number
-  isSaving: boolean
-  onClose: () => void
-  onSelect: (statusId: 0 | BookmarkListStatus) => void
-}
-
-function ListStatusBottomSheet({
-  open,
-  activeStatusId,
-  isSaving,
-  onClose,
-  onSelect
-}: ListStatusBottomSheetProps): React.JSX.Element | null {
-  useEffect(() => {
-    if (!open) {
-      return
-    }
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        onClose()
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [open, onClose])
-
-  if (!open) {
-    return null
-  }
-
-  return (
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px]"
-    >
-      <div
-        onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-md animate-[anix-sheet-up_180ms_ease-out] rounded-t-3xl border-x border-t border-white/10 bg-[#18181B] px-3 pt-3 pb-4 shadow-2xl"
-      >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/25" />
-
-        <div className="space-y-1">
-          {LIST_STATUS_MENU.map((status) => {
-            const isSelected = activeStatusId === status.id
-            return (
-              <button
-                key={status.id}
-                type="button"
-                disabled={isSaving}
-                onClick={() => onSelect(status.id)}
-                style={isSelected ? { backgroundColor: `${status.color}22` } : undefined}
-                className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left text-sm font-medium transition-colors disabled:opacity-60 ${
-                  isSelected ? 'text-white' : 'text-zinc-200 hover:bg-[#222226]'
-                }`}
-              >
-                <span className="flex items-center gap-3">
-                  <span
-                    className="h-3 w-3 shrink-0 rounded-full"
-                    style={{ backgroundColor: status.color }}
-                  />
-                  <span>{status.label}</span>
-                </span>
-                {isSelected && (
-                  <Check className="h-4 w-4 shrink-0" style={{ color: status.color }} />
-                )}
-              </button>
-            )
-          })}
-        </div>
-      </div>
-    </div>
-  )
 }
 
 function buildDetailsRows(release: Release): { label: string; value: string }[] {
@@ -378,6 +268,14 @@ export function ReleasePage({
   const [descExpanded, setDescExpanded] = useState(false)
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
   const [statusMenuOpen, setStatusMenuOpen] = useState(false)
+  const [statusAnimKey, setStatusAnimKey] = useState(0)
+  const [favoriteBurst, setFavoriteBurst] = useState<{ id: number; direction: number }>({
+    id: 0,
+    direction: 1
+  })
+  const [voteModal, setVoteModal] = useState<{ open: boolean; initialRating?: number }>({
+    open: false
+  })
   const [collectionsModalOpen, setCollectionsModalOpen] = useState(false)
   const [guestHint, setGuestHint] = useState<string | null>(null)
   const [activeVideoCategoryId, setActiveVideoCategoryId] = useState<number | null>(null)
@@ -388,6 +286,8 @@ export function ReleasePage({
 
   const commentsRef = useRef<HTMLDivElement | null>(null)
 
+  const appSettingsQuery = useAppSettings()
+  const resourceSaverMode = (appSettingsQuery.data ?? FALLBACK_APP_SETTINGS).resourceSaverMode
   const releaseQuery = useReleaseDetails(releaseId)
   const videosQuery = useReleaseVideos(releaseId)
   const playbackStateQuery = useReleasePlaybackState(releaseId)
@@ -544,6 +444,16 @@ export function ReleasePage({
   const continueSubtitle = lastEpisode
     ? `${lastEpisode.name}${lastEpisode.timeSec > 0 ? ` • ${formatPlayerTime(lastEpisode.timeSec)}` : ''}`
     : (serverLastView?.episodeName ?? '')
+  const latestUpdateCaption = release.episode_last_update?.last_episode_update_name?.trim() || null
+  const isWatchStateLoading = playbackStateQuery.isPending && !release.is_play_disabled
+
+  const handleOpenVoteModal = (initialRating?: number): void => {
+    if (!isAuthenticated) {
+      onOpenAuth()
+      return
+    }
+    setVoteModal({ open: true, initialRating })
+  }
 
   const handleOpenWatch = (): void => {
     if (showContinueButton && lastEpisode) {
@@ -573,9 +483,8 @@ export function ReleasePage({
     setWatchOpen(true)
   }
 
-  const currentListStatus =
-    LIST_STATUS_MENU.find((item) => item.id === (release.profile_list_status ?? 0)) ??
-    LIST_STATUS_MENU[0]
+  const rawStatus = release.profile_list_status ?? 0
+  const currentListStatusId = rawStatus >= 1 && rawStatus <= 5 ? rawStatus : 0
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-[#0E0E10]">
@@ -597,7 +506,7 @@ export function ReleasePage({
               <button
                 type="button"
                 onClick={onBack}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/[0.12] bg-[#18181B]/80 px-4 py-2 text-xs font-medium text-zinc-100 backdrop-blur-md transition-colors hover:bg-[#222226]"
+                className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/[0.12] bg-[#18181B]/80 px-4 py-2 text-xs font-medium text-zinc-100 backdrop-blur-md transition-all hover:bg-[#222226] active:scale-[0.98]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Назад
@@ -649,21 +558,31 @@ export function ReleasePage({
                 </div>
 
                 <div className="grid grid-cols-1 divide-y divide-white/[0.08] rounded-2xl border border-white/[0.08] bg-[#18181B]/85 backdrop-blur-md sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-                  <div className="px-4 py-3 text-center">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenVoteModal()}
+                    className="cursor-pointer rounded-t-2xl px-4 py-3 text-center transition-colors hover:bg-white/[0.04] sm:rounded-l-2xl sm:rounded-tr-none"
+                  >
                     <div className="inline-flex items-center justify-center gap-1 text-base font-bold text-white">
-                      <span>
-                        {release.grade != null && release.grade > 0
-                          ? formatGrade(release.grade, 1)
-                          : '—'}
-                      </span>
+                      <AnimatedValueSwap
+                        value={
+                          release.grade != null && release.grade > 0
+                            ? formatGrade(release.grade, 1)
+                            : '—'
+                        }
+                      />
                       <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
                     </div>
                     <div className="mt-0.5 text-xs text-zinc-400">
-                      {release.vote_count > 0
-                        ? `${formatRussianCompact(release.vote_count)} оценок`
-                        : 'Нет оценок'}
+                      <AnimatedValueSwap
+                        value={
+                          release.vote_count > 0
+                            ? `${formatRussianCompact(release.vote_count)} оценок`
+                            : 'Нет оценок'
+                        }
+                      />
                     </div>
-                  </div>
+                  </button>
 
                   <div className="px-4 py-3 text-center">
                     <div className="text-base font-bold text-white">{episodesMetric.top}</div>
@@ -677,44 +596,113 @@ export function ReleasePage({
                 </div>
 
                 <div className="space-y-3">
-                  <div className="flex items-stretch gap-2.5">
-                    <button
-                      type="button"
-                      disabled={release.is_play_disabled}
-                      onClick={handleOpenWatch}
-                      className="flex flex-1 cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[#EAEAEA] px-6 py-3 text-sm font-semibold text-[#111113] shadow-lg transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <Play className="h-4 w-4 shrink-0 fill-current" />
-                      {showContinueButton ? (
-                        <span className="flex flex-wrap items-center justify-center gap-x-2">
-                          <span>Продолжить</span>
-                          {continueSubtitle && (
-                            <span className="text-xs font-medium text-[#111113]/70">
-                              {continueSubtitle}
-                            </span>
-                          )}
-                        </span>
-                      ) : (
-                        <span>{release.is_play_disabled ? 'Просмотр недоступен' : 'Смотреть'}</span>
-                      )}
-                    </button>
-
-                    {showContinueButton && !release.is_play_disabled && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-stretch gap-2.5">
                       <button
                         type="button"
-                        onClick={handleOpenVoiceovers}
-                        title="Выбрать другую озвучку"
-                        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-white/[0.12] bg-[#18181B]/90 px-4 py-3 text-xs font-medium text-zinc-200 transition-colors hover:bg-[#222226] hover:text-white"
+                        disabled={release.is_play_disabled || isWatchStateLoading}
+                        onClick={handleOpenWatch}
+                        className="flex min-h-[46px] flex-1 cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[#EAEAEA] px-6 py-3 text-sm font-semibold text-[#111113] shadow-lg transition-all hover:bg-white active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
                       >
-                        <Mic className="h-4 w-4" />
-                        <span>Озвучки</span>
+                        <AnimatePresence mode="wait" initial={false}>
+                          {isWatchStateLoading ? (
+                            <motion.span
+                              key="watch-btn-loading"
+                              initial={{ opacity: 0, scale: 0.92 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              exit={{ opacity: 0, scale: 0.92 }}
+                              transition={{ duration: 0.14, ease: EASE_OUT_EXPO }}
+                              className="inline-flex items-center gap-2"
+                            >
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                              <span>Подготовка...</span>
+                            </motion.span>
+                          ) : showContinueButton ? (
+                            <motion.span
+                              key="watch-btn-continue"
+                              initial={{ opacity: 0, y: 4 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0, y: -4 }}
+                              transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
+                              className="inline-flex flex-wrap items-center justify-center gap-x-2"
+                            >
+                              <Play className="h-4 w-4 shrink-0 fill-current" />
+                              <span>Продолжить</span>
+                              {continueSubtitle && (
+                                <motion.span
+                                  initial={{ opacity: 0, y: 3 }}
+                                  animate={{ opacity: 1, y: 0 }}
+                                  transition={{ duration: 0.2, delay: 0.04, ease: EASE_OUT_EXPO }}
+                                  className="text-xs font-medium text-[#111113]/70"
+                                >
+                                  {continueSubtitle}
+                                </motion.span>
+                              )}
+                            </motion.span>
+                          ) : (
+                            <motion.span
+                              key="watch-btn-watch"
+                              initial={{ opacity: 0, y: 4 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0, y: -4 }}
+                              transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
+                              className="inline-flex items-center gap-2"
+                            >
+                              <Play className="h-4 w-4 shrink-0 fill-current" />
+                              <span>
+                                {release.is_play_disabled ? 'Просмотр недоступен' : 'Смотреть'}
+                              </span>
+                            </motion.span>
+                          )}
+                        </AnimatePresence>
                       </button>
-                    )}
+
+                      <AnimatePresence initial={false}>
+                        {!isWatchStateLoading &&
+                          showContinueButton &&
+                          !release.is_play_disabled && (
+                            <motion.button
+                              key="watch-voiceovers-btn"
+                              type="button"
+                              initial={{ opacity: 0, scale: 0.94, x: 8 }}
+                              animate={{ opacity: 1, scale: 1, x: 0 }}
+                              exit={{ opacity: 0, scale: 0.94, x: 8 }}
+                              transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
+                              onClick={handleOpenVoiceovers}
+                              title="Выбрать другую озвучку"
+                              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-white/[0.12] bg-[#18181B]/90 px-4 py-3 text-xs font-medium text-zinc-200 transition-all hover:bg-[#222226] hover:text-white active:scale-[0.98]"
+                            >
+                              <Mic className="h-4 w-4" />
+                              <span>Озвучки</span>
+                            </motion.button>
+                          )}
+                      </AnimatePresence>
+                    </div>
+
+                    <AnimatePresence initial={false}>
+                      {!isWatchStateLoading &&
+                        !showContinueButton &&
+                        !release.is_play_disabled &&
+                        latestUpdateCaption && (
+                          <motion.div
+                            key={latestUpdateCaption}
+                            initial={{ opacity: 0, y: 4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -3 }}
+                            transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                            className="px-2 text-xs text-zinc-400"
+                          >
+                            Последняя серия:{' '}
+                            <span className="font-medium text-zinc-200">{latestUpdateCaption}</span>
+                          </motion.div>
+                        )}
+                    </AnimatePresence>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    <button
-                      type="button"
+                    <AnimatedStatusTile
+                      statusId={currentListStatusId}
+                      animKey={statusAnimKey}
                       disabled={setListStatus.isPending}
                       onClick={() => {
                         if (!isAuthenticated) {
@@ -723,37 +711,15 @@ export function ReleasePage({
                         }
                         setStatusMenuOpen(true)
                       }}
-                      style={
-                        currentListStatus.id !== 0
-                          ? {
-                              backgroundColor: `${currentListStatus.color}20`,
-                              borderColor: `${currentListStatus.color}55`,
-                              color: currentListStatus.color
-                            }
-                          : undefined
-                      }
-                      className={`flex w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border px-3 py-2.5 text-center transition-colors disabled:opacity-60 ${
-                        currentListStatus.id !== 0
-                          ? 'font-medium hover:opacity-90'
-                          : 'border-white/[0.08] bg-[#18181B]/90 text-zinc-300 hover:bg-[#222226]'
-                      }`}
-                    >
-                      {(() => {
-                        const StatusIcon = currentListStatus.icon
-                        return (
-                          <StatusIcon
-                            className={`h-4 w-4 ${currentListStatus.id === 0 ? 'text-zinc-400' : ''}`}
-                          />
-                        )
-                      })()}
-                      <span className="truncate text-xs">
-                        {currentListStatus.id === 0 ? 'В список' : currentListStatus.label}
-                      </span>
-                    </button>
+                    />
 
-                    <button
-                      type="button"
+                    <AnimatedFavoriteTile
+                      isFavorite={release.is_favorite}
+                      favoritesCount={release.favorites_count}
+                      sparkBurstId={favoriteBurst.id}
+                      countDirection={favoriteBurst.direction}
                       disabled={toggleFavorite.isPending}
+                      resourceSaverMode={resourceSaverMode}
                       onClick={() => {
                         if (!isAuthenticated) {
                           triggerGuestHint(
@@ -761,38 +727,29 @@ export function ReleasePage({
                           )
                           return
                         }
+                        const nextFavorite = !release.is_favorite
+                        setFavoriteBurst((prev) => ({
+                          id: nextFavorite ? prev.id + 1 : prev.id,
+                          direction: nextFavorite ? 1 : -1
+                        }))
                         toggleFavorite.mutate(
                           {
                             releaseId: release.id,
-                            isFavorite: !release.is_favorite
+                            isFavorite: nextFavorite
                           },
                           {
                             onError: (err) => triggerGuestHint(err.message)
                           }
                         )
                       }}
-                      className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border px-3 py-2.5 text-center transition-colors disabled:opacity-60 ${
-                        release.is_favorite
-                          ? 'border-amber-500/45 bg-amber-500/20 text-amber-300 hover:bg-amber-500/25'
-                          : 'border-white/[0.08] bg-[#18181B]/90 text-zinc-300 hover:bg-[#222226]'
-                      }`}
-                    >
-                      <Bookmark
-                        className={`h-4 w-4 ${
-                          release.is_favorite ? 'fill-current text-[#F59E0B]' : 'text-zinc-400'
-                        }`}
-                      />
-                      <span className="text-xs">
-                        Избранное • {formatRussianCompact(release.favorites_count)}
-                      </span>
-                    </button>
+                    />
 
                     <button
                       type="button"
                       onClick={() => {
                         commentsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                       }}
-                      className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-white/[0.08] bg-[#18181B]/90 px-3 py-2.5 text-center transition-colors hover:bg-[#222226]"
+                      className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-white/[0.08] bg-[#18181B]/90 px-3 py-2.5 text-center transition-all hover:bg-[#222226] active:scale-[0.98]"
                     >
                       <MessageSquare className="h-4 w-4 text-zinc-300" />
                       <span className="text-xs text-zinc-300">
@@ -803,7 +760,7 @@ export function ReleasePage({
                     <button
                       type="button"
                       onClick={() => setCollectionsModalOpen(true)}
-                      className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-white/[0.08] bg-[#18181B]/90 px-3 py-2.5 text-center transition-colors hover:bg-[#222226]"
+                      className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-white/[0.08] bg-[#18181B]/90 px-3 py-2.5 text-center transition-all hover:bg-[#222226] active:scale-[0.98]"
                     >
                       <FolderPlus className="h-4 w-4 text-zinc-300" />
                       <span className="text-xs text-zinc-300">
@@ -812,35 +769,43 @@ export function ReleasePage({
                     </button>
                   </div>
 
-                  {guestHint && (
-                    <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#18181B]/95 px-3.5 py-2 text-xs text-zinc-300">
-                      <span className="inline-flex items-center gap-2">
-                        <Info className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-                        {guestHint}
-                      </span>
-                      <div className="flex shrink-0 items-center gap-2">
-                        {!isAuthenticated && (
+                  <AnimatePresence>
+                    {guestHint && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#18181B]/95 px-3.5 py-2 text-xs text-zinc-300"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <Info className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                          {guestHint}
+                        </span>
+                        <div className="flex shrink-0 items-center gap-2">
+                          {!isAuthenticated && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setGuestHint(null)
+                                onOpenAuth()
+                              }}
+                              className="cursor-pointer rounded-full bg-[#EAEAEA] px-3 py-1 text-[11px] font-semibold text-[#111113] hover:bg-white active:scale-[0.97]"
+                            >
+                              Войти
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => {
-                              setGuestHint(null)
-                              onOpenAuth()
-                            }}
-                            className="cursor-pointer rounded-full bg-[#EAEAEA] px-3 py-1 text-[11px] font-semibold text-[#111113] hover:bg-white"
+                            onClick={() => setGuestHint(null)}
+                            className="cursor-pointer text-zinc-500 hover:text-zinc-200"
                           >
-                            Войти
+                            Скрыть
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setGuestHint(null)}
-                          className="cursor-pointer text-zinc-500 hover:text-zinc-200"
-                        >
-                          Скрыть
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
               </div>
             </div>
@@ -984,12 +949,7 @@ export function ReleasePage({
                 isAuthenticated={isAuthenticated}
                 isVoting={setVote.isPending || deleteVote.isPending}
                 onRequireAuth={onOpenAuth}
-                onSetVote={(vote) => {
-                  setVote.mutate(
-                    { releaseId: release.id, vote },
-                    { onError: (err) => triggerGuestHint(err.message) }
-                  )
-                }}
+                onOpenVoteModal={handleOpenVoteModal}
                 onDeleteVote={() => {
                   deleteVote.mutate(release.id, {
                     onError: (err) => triggerGuestHint(err.message)
@@ -1089,11 +1049,14 @@ export function ReleasePage({
 
       <ListStatusBottomSheet
         open={statusMenuOpen}
-        activeStatusId={currentListStatus.id}
+        activeStatusId={currentListStatusId}
         isSaving={setListStatus.isPending}
         onClose={() => setStatusMenuOpen(false)}
         onSelect={(statusId) => {
           setStatusMenuOpen(false)
+          if (statusId !== currentListStatusId) {
+            setStatusAnimKey((prev) => prev + 1)
+          }
           setListStatus.mutate(
             {
               releaseId: release.id,
@@ -1104,6 +1067,24 @@ export function ReleasePage({
               onError: (err) => triggerGuestHint(err.message)
             }
           )
+        }}
+      />
+
+      <ReleaseVoteModal
+        open={voteModal.open}
+        releaseId={release.id}
+        releaseTitle={title}
+        currentVote={release.your_vote ?? 0}
+        initialRating={voteModal.initialRating}
+        isSubmittingVote={setVote.isPending}
+        isDeletingVote={deleteVote.isPending}
+        resourceSaverMode={resourceSaverMode}
+        onClose={() => setVoteModal({ open: false })}
+        onSubmitVote={async (vote) => {
+          await setVote.mutateAsync({ releaseId: release.id, vote })
+        }}
+        onDeleteVote={async () => {
+          await deleteVote.mutateAsync(release.id)
         }}
       />
 
@@ -1141,7 +1122,7 @@ export function ReleasePage({
           type="button"
           disabled={isRollingRandom}
           onClick={onRollRandom}
-          className="fixed right-6 bottom-6 z-40 inline-flex cursor-pointer items-center gap-2.5 rounded-2xl bg-[#4A4259] px-5 py-3.5 text-sm font-semibold text-white shadow-xl transition-colors hover:bg-[#5A506B] disabled:opacity-70"
+          className="fixed right-6 bottom-6 z-40 inline-flex cursor-pointer items-center gap-2.5 rounded-2xl bg-[#4A4259] px-5 py-3.5 text-sm font-semibold text-white shadow-xl transition-all hover:bg-[#5A506B] active:scale-[0.97] disabled:opacity-70"
         >
           {isRollingRandom ? (
             <Loader2 className="h-4 w-4 animate-spin" />
