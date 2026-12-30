@@ -376,7 +376,11 @@ function App(): React.JSX.Element {
         onReset={handleResetFilter}
       />
 
-      <AuthModal open={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
+      <AuthModal
+        open={isAuthOpen}
+        appIcon={appSettings.appIcon}
+        onClose={() => setIsAuthOpen(false)}
+      />
 
       <FriendsModal
         open={isMyFriendsOpen}

@@ -1,5 +1,5 @@
-appId: com.electron.app
-productName: anixart-desktop
+appId: com.anixart.desktop
+productName: Anixart Desktop
 directories:
   buildResources: build
 files:
@@ -13,6 +13,7 @@ asarUnpack:
   - resources/**
 win:
   executableName: anixart-desktop
+  icon: build/icon.ico
 nsis:
   artifactName: ${name}-${version}-setup.${ext}
   shortcutName: ${productName}

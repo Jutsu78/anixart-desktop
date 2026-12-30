@@ -1,4 +1,5 @@
 import { app, shell, BrowserWindow, nativeTheme } from 'electron'
+import { existsSync } from 'fs'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -32,6 +33,22 @@ function resolveWindowBg(): string {
   return '#0E0E10'
 }
 
+function resolveWindowIcon(): string {
+  const fileName = process.platform === 'win32' ? 'icon.ico' : 'icon.png'
+  const candidates = [
+    join(__dirname, '../../resources', fileName),
+    join(__dirname, '../../build', fileName),
+    join(process.resourcesPath, 'app.asar.unpacked/resources', fileName),
+    join(process.resourcesPath, fileName)
+  ]
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) {
+      return candidate
+    }
+  }
+  return icon
+}
+
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
     width: 1280,
@@ -42,7 +59,7 @@ function createWindow(): void {
     backgroundColor: resolveWindowBg(),
     show: false,
     autoHideMenuBar: true,
-    ...(process.platform === 'linux' ? { icon } : {}),
+    icon: resolveWindowIcon(),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false

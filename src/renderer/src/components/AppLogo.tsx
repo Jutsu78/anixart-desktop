@@ -1,59 +1,83 @@
-import { Play } from 'lucide-react'
 import type { AppIconId } from '@shared/types/settings'
+import logoClassic from '../assets/logo-classic.png'
+import logoDefault from '../assets/logo-default.png'
+import logoDream from '../assets/logo-dream.png'
+import logoFrost from '../assets/logo-frost.png'
 
 interface AppLogoProps {
-  iconId: AppIconId
-  size?: 'sm' | 'md' | 'lg'
+  iconId?: AppIconId
+  size?: number
+  className?: string
+  showText?: boolean
 }
 
-const SIZE_MAP = {
-  sm: { box: 'h-9 w-9 rounded-xl', icon: 'h-4 w-4' },
-  md: { box: 'h-11 w-11 rounded-2xl', icon: 'h-5 w-5' },
-  lg: { box: 'h-14 w-14 rounded-2xl', icon: 'h-6 w-6' }
-} as const
+interface LogoThemeConfig {
+  src: string
+  tileClass: string
+}
 
-export function AppLogo({ iconId, size = 'sm' }: AppLogoProps): React.JSX.Element {
-  const dims = SIZE_MAP[size]
-
-  if (iconId === 'classic') {
-    return (
-      <div
-        data-dark-surface="true"
-        className={`flex shrink-0 items-center justify-center border border-black/10 bg-[#F4F4F6] text-[#E54D62] shadow-sm ${dims.box}`}
-      >
-        <Play className={`fill-current ${dims.icon}`} />
-      </div>
-    )
+const LOGO_THEMES: Record<AppIconId, LogoThemeConfig> = {
+  default: {
+    src: logoDefault,
+    tileClass: 'border-white/10 bg-gradient-to-br from-[#1B1924] to-[#100F15]'
+  },
+  classic: {
+    src: logoClassic,
+    tileClass: 'border-black/10 bg-gradient-to-br from-[#FFFFFF] to-[#F2F2F7]'
+  },
+  dream: {
+    src: logoDream,
+    tileClass: 'border-[#E040FB]/25 bg-gradient-to-br from-[#1F122E] to-[#120A1D]'
+  },
+  frost: {
+    src: logoFrost,
+    tileClass: 'border-[#00E5FF]/25 bg-gradient-to-br from-[#0E1F30] to-[#08131E]'
   }
+}
 
-  if (iconId === 'dream') {
-    return (
-      <div
-        data-dark-surface="true"
-        className={`flex shrink-0 items-center justify-center bg-gradient-to-br from-[#EC4899] via-[#A855F7] to-[#6366F1] text-white shadow-sm ${dims.box}`}
-      >
-        <Play className={`fill-current ${dims.icon}`} />
-      </div>
-    )
-  }
+export function AppLogo({
+  iconId = 'default',
+  size = 36,
+  className = '',
+  showText = false
+}: AppLogoProps): React.JSX.Element {
+  const theme = LOGO_THEMES[iconId] ?? LOGO_THEMES.default
+  const borderRadius = Math.round(size * 0.22)
+  const padding = Math.max(3, Math.round(size * 0.1))
 
-  if (iconId === 'frost') {
+  const iconTile = (
+    <span
+      data-dark-surface="true"
+      style={{ width: size, height: size, borderRadius, padding }}
+      className={`inline-flex shrink-0 items-center justify-center overflow-hidden border shadow-sm select-none ${theme.tileClass}`}
+    >
+      <img
+        src={theme.src}
+        alt="Anixart Desktop"
+        draggable={false}
+        decoding="async"
+        className="h-full w-full object-contain"
+      />
+    </span>
+  )
+
+  if (!showText) {
     return (
-      <div
-        data-dark-surface="true"
-        className={`flex shrink-0 items-center justify-center bg-gradient-to-br from-[#38BDF8] via-[#60A5FA] to-[#3B82F6] text-white shadow-sm ${dims.box}`}
-      >
-        <Play className={`fill-current ${dims.icon}`} />
-      </div>
+      <span className={`inline-flex shrink-0 items-center justify-center ${className}`.trim()}>
+        {iconTile}
+      </span>
     )
   }
 
   return (
-    <div
-      data-dark-surface="true"
-      className={`flex shrink-0 items-center justify-center border border-white/10 bg-[#1B1A22] text-[#E54D62] shadow-sm ${dims.box}`}
-    >
-      <Play className={`fill-current ${dims.icon}`} />
+    <div className={`inline-flex min-w-0 items-center gap-3 ${className}`.trim()}>
+      {iconTile}
+      <div className="min-w-0 leading-tight">
+        <div className="truncate text-base font-bold tracking-tight text-white">Anixart</div>
+        <div className="truncate text-[11px] font-semibold tracking-wide text-zinc-400">
+          Desktop
+        </div>
+      </div>
     </div>
   )
 }

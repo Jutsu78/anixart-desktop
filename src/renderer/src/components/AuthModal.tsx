@@ -7,17 +7,25 @@ import {
   EyeOff,
   KeyRound,
   Loader2,
-  Play,
   X
 } from 'lucide-react'
+import type { AppIconId } from '@shared/types/settings'
 import { useSignIn, useSignInWithToken } from '../hooks/useAuth'
+import { AppLogo } from './AppLogo'
 
 interface AuthModalProps {
   open: boolean
+  appIcon?: AppIconId
   onClose: () => void
 }
 
-function AuthModalContent({ onClose }: { onClose: () => void }): React.JSX.Element {
+function AuthModalContent({
+  appIcon = 'default',
+  onClose
+}: {
+  appIcon?: AppIconId
+  onClose: () => void
+}): React.JSX.Element {
   const [login, setLogin] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -95,9 +103,7 @@ function AuthModalContent({ onClose }: { onClose: () => void }): React.JSX.Eleme
         </button>
 
         <div className="flex flex-col items-center text-center">
-          <div className="flex h-13 w-13 items-center justify-center rounded-2xl bg-[#4A4259] text-white shadow-lg">
-            <Play className="ml-0.5 h-6 w-6 fill-current" />
-          </div>
+          <AppLogo iconId={appIcon} size={56} />
           <h2 className="mt-4 text-2xl font-bold tracking-tight text-white">С возвращением</h2>
           <p className="mt-1 text-sm text-zinc-400">Войдите, чтобы продолжить</p>
         </div>
@@ -237,9 +243,9 @@ function AuthModalContent({ onClose }: { onClose: () => void }): React.JSX.Eleme
   )
 }
 
-export function AuthModal({ open, onClose }: AuthModalProps): React.JSX.Element | null {
+export function AuthModal({ open, appIcon, onClose }: AuthModalProps): React.JSX.Element | null {
   if (!open) {
     return null
   }
-  return <AuthModalContent onClose={onClose} />
+  return <AuthModalContent appIcon={appIcon} onClose={onClose} />
 }

@@ -71,16 +71,10 @@ export function Sidebar({
       }`}
     >
       <div
-        className={`mb-6 flex items-center ${compact ? 'justify-center' : 'gap-3 px-2.5'}`}
+        className={`mb-6 flex items-center ${compact ? 'justify-center' : 'px-2.5'}`}
         title="Anixart Desktop"
       >
-        <AppLogo iconId={appIcon} size="sm" />
-        {!compact && (
-          <div className="min-w-0">
-            <div className="text-base font-bold tracking-tight text-white">Anixart</div>
-            <div className="text-[11px] font-medium text-zinc-500">Desktop v11.3</div>
-          </div>
-        )}
+        <AppLogo iconId={appIcon} size={36} showText={!compact} />
       </div>
 
       <nav className={`flex flex-1 flex-col gap-1 ${compact ? 'w-full items-center' : ''}`}>

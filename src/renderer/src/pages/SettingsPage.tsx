@@ -1010,7 +1010,7 @@ export function SettingsPage({
                               : 'border-white/[0.08] bg-[#222226]/65 hover:bg-[#222226]'
                           }`}
                         >
-                          <AppLogo iconId={item.id} size="md" />
+                          <AppLogo iconId={item.id} size={52} />
                           <span className="text-xs font-medium text-zinc-100">{item.label}</span>
                         </button>
                       )
@@ -1375,11 +1375,15 @@ export function SettingsPage({
             {activeCategory === 'updates' && (
               <section className="space-y-4 rounded-3xl border border-white/[0.08] bg-[#18181B] p-6">
                 <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-base font-semibold text-white">Обновления приложения</h2>
-                    <p className="mt-1 text-xs text-zinc-400">
-                      Текущая версия: <strong className="text-zinc-200">v{appVersion}</strong>
-                    </p>
+                  <div className="flex items-center gap-3.5">
+                    <AppLogo iconId={settings.appIcon} size={44} />
+                    <div>
+                      <h2 className="text-base font-semibold text-white">Обновления приложения</h2>
+                      <p className="mt-0.5 text-xs text-zinc-400">
+                        Anixart Desktop • текущая версия:{' '}
+                        <strong className="text-zinc-200">v{appVersion}</strong>
+                      </p>
+                    </div>
                   </div>
 
                   <button
