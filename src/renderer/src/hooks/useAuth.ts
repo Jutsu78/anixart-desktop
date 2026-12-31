@@ -5,7 +5,17 @@ import {
   type UseMutationResult,
   type UseQueryResult
 } from '@tanstack/react-query'
-import type { AuthSessionState } from '@shared/types/auth'
+import type {
+  AuthCodeStepResult,
+  AuthResendResult,
+  AuthSessionState,
+  ResendRestorePasswordPayload,
+  ResendSignUpPayload,
+  RestorePasswordPayload,
+  SignUpPayload,
+  VerifyRestorePasswordPayload,
+  VerifySignUpPayload
+} from '@shared/types/auth'
 import { unwrapIpcResult } from './useCatalog'
 
 export const AUTH_SESSION_QUERY_KEY = ['auth', 'session'] as const
@@ -33,6 +43,76 @@ export function useSignIn(): UseMutationResult<AuthSessionState, Error, SignInAr
       queryClient.setQueryData(AUTH_SESSION_QUERY_KEY, session)
       await queryClient.invalidateQueries()
     }
+  })
+}
+
+export function useSignUp(): UseMutationResult<AuthCodeStepResult, Error, SignUpPayload> {
+  return useMutation({
+    mutationFn: async (payload: SignUpPayload) =>
+      unwrapIpcResult(await window.anixart.signUp(payload))
+  })
+}
+
+export function useVerifySignUp(): UseMutationResult<AuthSessionState, Error, VerifySignUpPayload> {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (payload: VerifySignUpPayload) =>
+      unwrapIpcResult(await window.anixart.verifySignUp(payload)),
+    onSuccess: async (session) => {
+      queryClient.setQueryData(AUTH_SESSION_QUERY_KEY, session)
+      await queryClient.invalidateQueries()
+    }
+  })
+}
+
+export function useResendSignUpCode(): UseMutationResult<
+  AuthResendResult,
+  Error,
+  ResendSignUpPayload
+> {
+  return useMutation({
+    mutationFn: async (payload: ResendSignUpPayload) =>
+      unwrapIpcResult(await window.anixart.resendSignUpCode(payload))
+  })
+}
+
+export function useRestorePassword(): UseMutationResult<
+  AuthCodeStepResult,
+  Error,
+  RestorePasswordPayload
+> {
+  return useMutation({
+    mutationFn: async (payload: RestorePasswordPayload) =>
+      unwrapIpcResult(await window.anixart.restorePassword(payload))
+  })
+}
+
+export function useVerifyRestorePassword(): UseMutationResult<
+  AuthSessionState,
+  Error,
+  VerifyRestorePasswordPayload
+> {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (payload: VerifyRestorePasswordPayload) =>
+      unwrapIpcResult(await window.anixart.verifyRestorePassword(payload)),
+    onSuccess: async (session) => {
+      queryClient.setQueryData(AUTH_SESSION_QUERY_KEY, session)
+      await queryClient.invalidateQueries()
+    }
+  })
+}
+
+export function useResendRestoreCode(): UseMutationResult<
+  AuthResendResult,
+  Error,
+  ResendRestorePasswordPayload
+> {
+  return useMutation({
+    mutationFn: async (payload: ResendRestorePasswordPayload) =>
+      unwrapIpcResult(await window.anixart.resendRestoreCode(payload))
   })
 }
 

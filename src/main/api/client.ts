@@ -7,7 +7,17 @@ import type {
   BookmarkListStatus,
   BookmarkSort,
   CollectionItem,
-  SignInResponse
+  ResendCodeResponse,
+  ResendRestorePasswordPayload,
+  ResendSignUpPayload,
+  RestorePasswordResponse,
+  SignInResponse,
+  SignUpPayload,
+  SignUpResponse,
+  VerifyRestorePasswordPayload,
+  VerifyRestorePasswordResponse,
+  VerifySignUpPayload,
+  VerifySignUpResponse
 } from '@shared/types/auth'
 import type {
   CollectionDetailsResponse,
@@ -262,6 +272,90 @@ export class AnixartClient {
       method: 'POST',
       formBody: { login, password },
       tokenOverride: null
+    })
+  }
+
+  signUp(payload: SignUpPayload): Promise<SignUpResponse> {
+    return this.request<SignUpResponse>(ANIXART_ENDPOINTS.signUp, {
+      method: 'POST',
+      headers: { 'X-Long-Code': '1' },
+      formBody: {
+        login: payload.login,
+        email: payload.email,
+        password: payload.password
+      },
+      tokenOverride: null,
+      expectCode: false
+    })
+  }
+
+  verifySignUp(payload: VerifySignUpPayload): Promise<VerifySignUpResponse> {
+    return this.request<VerifySignUpResponse>(ANIXART_ENDPOINTS.verify, {
+      method: 'POST',
+      formBody: {
+        login: payload.login,
+        email: payload.email,
+        password: payload.password,
+        hash: payload.hash,
+        code: payload.code
+      },
+      tokenOverride: null,
+      expectCode: false
+    })
+  }
+
+  resendSignUpCode(payload: ResendSignUpPayload): Promise<ResendCodeResponse> {
+    return this.request<ResendCodeResponse>(ANIXART_ENDPOINTS.resend, {
+      method: 'POST',
+      headers: { 'X-Long-Code': '1' },
+      formBody: {
+        login: payload.login,
+        email: payload.email,
+        password: payload.password,
+        hash: payload.hash
+      },
+      tokenOverride: null,
+      expectCode: false
+    })
+  }
+
+  restorePassword(data: string): Promise<RestorePasswordResponse> {
+    return this.request<RestorePasswordResponse>(ANIXART_ENDPOINTS.restore, {
+      method: 'POST',
+      headers: { 'X-Long-Code': '1' },
+      formBody: { data },
+      tokenOverride: null,
+      expectCode: false
+    })
+  }
+
+  verifyRestorePassword(
+    payload: VerifyRestorePasswordPayload
+  ): Promise<VerifyRestorePasswordResponse> {
+    return this.request<VerifyRestorePasswordResponse>(ANIXART_ENDPOINTS.restoreVerify, {
+      method: 'POST',
+      formBody: {
+        data: payload.data,
+        password: payload.password,
+        hash: payload.hash,
+        code: payload.code
+      },
+      tokenOverride: null,
+      expectCode: false
+    })
+  }
+
+  resendRestoreCode(payload: ResendRestorePasswordPayload): Promise<ResendCodeResponse> {
+    return this.request<ResendCodeResponse>(ANIXART_ENDPOINTS.restoreResend, {
+      method: 'POST',
+      headers: { 'X-Long-Code': '1' },
+      formBody: {
+        data: payload.data,
+        password: payload.password,
+        hash: payload.hash
+      },
+      tokenOverride: null,
+      expectCode: false
     })
   }
 

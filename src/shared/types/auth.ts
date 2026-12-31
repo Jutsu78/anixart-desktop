@@ -11,6 +11,88 @@ export interface SignInResponse extends AnixartResponse {
   profileToken: ProfileToken | null
 }
 
+export interface SignUpPayload {
+  login: string
+  email: string
+  password: string
+}
+
+export interface VerifySignUpPayload {
+  login: string
+  email: string
+  password: string
+  hash: string
+  code: string
+}
+
+export interface ResendSignUpPayload {
+  login: string
+  email: string
+  password: string
+  hash: string
+}
+
+export interface RestorePasswordPayload {
+  data: string
+}
+
+export interface VerifyRestorePasswordPayload {
+  data: string
+  password: string
+  hash: string
+  code: string
+}
+
+export interface ResendRestorePasswordPayload {
+  data: string
+  password: string
+  hash: string
+}
+
+export interface SignUpResponse extends AnixartResponse {
+  hash?: string | null
+  suggested_logins?: string[] | null
+  codeTimestampExpires?: number | null
+  code_length?: number | null
+  code_time_left?: number | null
+}
+
+export interface VerifySignUpResponse extends AnixartResponse {
+  profile: ProfileDetails | null
+  profileToken: ProfileToken | null
+  suggested_logins?: string[] | null
+}
+
+export interface ResendCodeResponse extends AnixartResponse {
+  timestampExpires?: number | null
+  code_length?: number | null
+  code_time_left?: number | null
+}
+
+export interface RestorePasswordResponse extends AnixartResponse {
+  hash?: string | null
+  codeTimestampExpires?: number | null
+  code_length?: number | null
+  code_time_left?: number | null
+}
+
+export interface VerifyRestorePasswordResponse extends AnixartResponse {
+  profile: ProfileDetails | null
+  profileToken: ProfileToken | null
+  attempts_left?: number | null
+}
+
+export interface AuthCodeStepResult {
+  hash: string
+  codeLength: number
+  resendCooldownSec: number
+}
+
+export interface AuthResendResult {
+  codeLength: number
+  resendCooldownSec: number
+}
+
 export interface AuthSessionState {
   isAuthenticated: boolean
   profileId: number | null

@@ -5,10 +5,18 @@ import type {
   IpcResult
 } from './types/api'
 import type {
+  AuthCodeStepResult,
+  AuthResendResult,
   AuthSessionState,
   BookmarkListStatus,
   BookmarkSort,
-  CollectionItem
+  CollectionItem,
+  ResendRestorePasswordPayload,
+  ResendSignUpPayload,
+  RestorePasswordPayload,
+  SignUpPayload,
+  VerifyRestorePasswordPayload,
+  VerifySignUpPayload
 } from './types/auth'
 import type {
   CollectionDetailsResponse,
@@ -78,6 +86,12 @@ export const IPC_CHANNELS = {
   AUTH_SIGN_IN: 'auth:signIn',
   AUTH_SIGN_IN_WITH_TOKEN: 'auth:signInWithToken',
   AUTH_SIGN_OUT: 'auth:signOut',
+  AUTH_SIGN_UP: 'auth:signUp',
+  AUTH_VERIFY: 'auth:verify',
+  AUTH_RESEND: 'auth:resend',
+  AUTH_RESTORE: 'auth:restore',
+  AUTH_RESTORE_VERIFY: 'auth:restoreVerify',
+  AUTH_RESTORE_RESEND: 'auth:restoreResend',
   BOOKMARKS_GET_LIST: 'bookmarks:getList',
   BOOKMARKS_GET_FAVORITES: 'bookmarks:getFavorites',
   BOOKMARKS_GET_HISTORY: 'bookmarks:getHistory',
@@ -175,6 +189,14 @@ export interface AnixartApi {
   signIn: (login: string, password: string) => Promise<IpcResult<AuthSessionState>>
   signInWithToken: (token: string, profileId?: number) => Promise<IpcResult<AuthSessionState>>
   signOut: () => Promise<IpcResult<AuthSessionState>>
+  signUp: (payload: SignUpPayload) => Promise<IpcResult<AuthCodeStepResult>>
+  verifySignUp: (payload: VerifySignUpPayload) => Promise<IpcResult<AuthSessionState>>
+  resendSignUpCode: (payload: ResendSignUpPayload) => Promise<IpcResult<AuthResendResult>>
+  restorePassword: (payload: RestorePasswordPayload) => Promise<IpcResult<AuthCodeStepResult>>
+  verifyRestorePassword: (
+    payload: VerifyRestorePasswordPayload
+  ) => Promise<IpcResult<AuthSessionState>>
+  resendRestoreCode: (payload: ResendRestorePasswordPayload) => Promise<IpcResult<AuthResendResult>>
   getBookmarkList: (
     status: BookmarkListStatus,
     page: number,

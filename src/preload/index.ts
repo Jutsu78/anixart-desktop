@@ -1,7 +1,16 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import { IPC_CHANNELS, type AnixartApi } from '@shared/ipc'
-import type { BookmarkListStatus, BookmarkSort } from '@shared/types/auth'
+import type {
+  BookmarkListStatus,
+  BookmarkSort,
+  ResendRestorePasswordPayload,
+  ResendSignUpPayload,
+  RestorePasswordPayload,
+  SignUpPayload,
+  VerifyRestorePasswordPayload,
+  VerifySignUpPayload
+} from '@shared/types/auth'
 import type { CollectionSort, CreateCollectionPayload } from '@shared/types/discover'
 import type { PlaybackSettings, SaveProgressPayload } from '@shared/types/player'
 import type { PrivacyField, PrivacyLevel, ProfileSocialEditPayload } from '@shared/types/profile'
@@ -20,6 +29,17 @@ const anixart: AnixartApi = {
   signInWithToken: (token: string, profileId?: number) =>
     ipcRenderer.invoke(IPC_CHANNELS.AUTH_SIGN_IN_WITH_TOKEN, token, profileId),
   signOut: () => ipcRenderer.invoke(IPC_CHANNELS.AUTH_SIGN_OUT),
+  signUp: (payload: SignUpPayload) => ipcRenderer.invoke(IPC_CHANNELS.AUTH_SIGN_UP, payload),
+  verifySignUp: (payload: VerifySignUpPayload) =>
+    ipcRenderer.invoke(IPC_CHANNELS.AUTH_VERIFY, payload),
+  resendSignUpCode: (payload: ResendSignUpPayload) =>
+    ipcRenderer.invoke(IPC_CHANNELS.AUTH_RESEND, payload),
+  restorePassword: (payload: RestorePasswordPayload) =>
+    ipcRenderer.invoke(IPC_CHANNELS.AUTH_RESTORE, payload),
+  verifyRestorePassword: (payload: VerifyRestorePasswordPayload) =>
+    ipcRenderer.invoke(IPC_CHANNELS.AUTH_RESTORE_VERIFY, payload),
+  resendRestoreCode: (payload: ResendRestorePasswordPayload) =>
+    ipcRenderer.invoke(IPC_CHANNELS.AUTH_RESTORE_RESEND, payload),
   getBookmarkList: (status: BookmarkListStatus, page: number, sort?: BookmarkSort) =>
     ipcRenderer.invoke(IPC_CHANNELS.BOOKMARKS_GET_LIST, status, page, sort),
   getFavorites: (page: number, sort?: BookmarkSort) =>

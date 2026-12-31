@@ -8,6 +8,12 @@ export type QueryParams = Record<string, QueryParamValue>
 export const ANIXART_ENDPOINTS = {
   configUrls: '/config/urls',
   signIn: '/auth/signIn',
+  signUp: '/auth/signUp',
+  verify: '/auth/verify',
+  resend: '/auth/resend',
+  restore: '/auth/restore',
+  restoreVerify: '/auth/restore/verify',
+  restoreResend: '/auth/restore/resend',
   profile: (id: number): string => `/profile/${id}`,
   profileLoginHistory: (id: number, page: number): string =>
     `/profile/login/history/all/${id}/${page}`,
