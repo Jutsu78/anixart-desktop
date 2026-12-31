@@ -100,6 +100,9 @@ const ASPECT_RATIO_CLASSES: Record<AspectRatioMode, string> = {
 }
 
 const EMPTY_STREAMS: VideoStreamSource[] = []
+const CONTROLS_HIDE_DELAY_MS = 2500
+const CONTROLS_LEAVE_HIDE_DELAY_MS = 300
+const MOUSE_MOVE_THRESHOLD_PX = 2
 
 function parseQualityValue(label: string): number {
   const match = label.match(/(\d+)/)
@@ -174,6 +177,8 @@ export function VideoPlayerModal({
   const [autoNextSec, setAutoNextSec] = useState<number | null>(null)
   const [codecFallbackReason, setCodecFallbackReason] = useState<string | null>(null)
   const [controlsVisible, setControlsVisible] = useState(true)
+  const [isHoveringBottomBar, setIsHoveringBottomBar] = useState(false)
+  const [isPointerInside, setIsPointerInside] = useState(true)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [isPlaying, setIsPlaying] = useState(false)
   const [isBuffering, setIsBuffering] = useState(true)
@@ -205,6 +210,7 @@ export function VideoPlayerModal({
   const containerRef = useRef<HTMLDivElement | null>(null)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const footerRef = useRef<HTMLElement | null>(null)
   const timelineRef = useRef<HTMLDivElement | null>(null)
   const hlsRef = useRef<Hls | null>(null)
   const anime4kControllerRef = useRef<Anime4KController | null>(null)
@@ -216,7 +222,7 @@ export function VideoPlayerModal({
   const osdTimerRef = useRef<number | null>(null)
   const hideTimerRef = useRef<number | null>(null)
   const clickTimerRef = useRef<number | null>(null)
-  const isHoveringControlsRef = useRef(false)
+  const lastMousePosRef = useRef<{ x: number; y: number } | null>(null)
   const pendingSeekRef = useRef<number | null>(null)
   const pendingAutoplayRef = useRef<boolean>(true)
   const lastSavedAtRef = useRef<number>(0)
@@ -447,39 +453,115 @@ export function VideoPlayerModal({
     syncWatchedToServer
   ])
 
-  const resetHideTimer = useCallback(() => {
-    setControlsVisible(true)
+  const hasOpenMenu =
+    episodesDrawerOpen || settingsOpen || speedMenuOpen || qualityMenuOpen || anime4kMenuOpen
+
+  const shouldKeepControlsVisible =
+    useWebPlayer ||
+    !isPlaying ||
+    hasOpenMenu ||
+    isScrubbing ||
+    isDraggingSplit ||
+    isHoveringBottomBar ||
+    autoNextSec !== null
+
+  const effectiveControlsVisible = shouldKeepControlsVisible || controlsVisible
+
+  const clearHideTimer = useCallback(() => {
     if (hideTimerRef.current !== null) {
       window.clearTimeout(hideTimerRef.current)
       hideTimerRef.current = null
     }
-    hideTimerRef.current = window.setTimeout(() => {
-      if (
-        !isHoveringControlsRef.current &&
-        !episodesDrawerOpen &&
-        !settingsOpen &&
-        !speedMenuOpen &&
-        !qualityMenuOpen &&
-        !anime4kMenuOpen &&
-        !isScrubbing
-      ) {
-        setControlsVisible(false)
+  }, [])
+
+  const scheduleHideControls = useCallback(
+    (delayMs: number = CONTROLS_HIDE_DELAY_MS) => {
+      clearHideTimer()
+      if (shouldKeepControlsVisible) {
+        return
       }
-    }, 3000)
+      hideTimerRef.current = window.setTimeout(() => {
+        hideTimerRef.current = null
+        setControlsVisible(false)
+      }, delayMs)
+    },
+    [clearHideTimer, shouldKeepControlsVisible]
+  )
+
+  const showControlsAndResetTimer = useCallback(
+    (delayMs: number = CONTROLS_HIDE_DELAY_MS) => {
+      setControlsVisible(true)
+      scheduleHideControls(delayMs)
+    },
+    [scheduleHideControls]
+  )
+
+  useEffect(() => {
+    if (shouldKeepControlsVisible) {
+      clearHideTimer()
+      return
+    }
+    if (controlsVisible) {
+      scheduleHideControls(isPointerInside ? CONTROLS_HIDE_DELAY_MS : CONTROLS_LEAVE_HIDE_DELAY_MS)
+    }
+    return clearHideTimer
   }, [
-    episodesDrawerOpen,
-    settingsOpen,
-    speedMenuOpen,
-    qualityMenuOpen,
-    anime4kMenuOpen,
-    isScrubbing
+    shouldKeepControlsVisible,
+    controlsVisible,
+    isPointerInside,
+    clearHideTimer,
+    scheduleHideControls
   ])
+
+  const handleContainerMouseEnter = useCallback(() => {
+    setIsPointerInside(true)
+  }, [])
+
+  const handleContainerMouseMove = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      if (useWebPlayer) {
+        return
+      }
+      const nextX = event.clientX
+      const nextY = event.clientY
+      const prev = lastMousePosRef.current
+      if (prev === null) {
+        lastMousePosRef.current = { x: nextX, y: nextY }
+        if (event.nativeEvent.movementX === 0 && event.nativeEvent.movementY === 0) {
+          return
+        }
+      } else if (
+        Math.abs(nextX - prev.x) < MOUSE_MOVE_THRESHOLD_PX &&
+        Math.abs(nextY - prev.y) < MOUSE_MOVE_THRESHOLD_PX
+      ) {
+        return
+      } else {
+        lastMousePosRef.current = { x: nextX, y: nextY }
+      }
+      if (!isPointerInside) {
+        setIsPointerInside(true)
+      }
+      if (
+        isHoveringBottomBar &&
+        footerRef.current &&
+        !footerRef.current.contains(event.target as Node)
+      ) {
+        setIsHoveringBottomBar(false)
+      }
+      showControlsAndResetTimer()
+    },
+    [useWebPlayer, isPointerInside, isHoveringBottomBar, showControlsAndResetTimer]
+  )
+
+  const handleContainerMouseLeave = useCallback(() => {
+    lastMousePosRef.current = null
+    setIsPointerInside(false)
+    setIsHoveringBottomBar(false)
+  }, [])
 
   useEffect(() => {
     return () => {
-      if (hideTimerRef.current !== null) {
-        window.clearTimeout(hideTimerRef.current)
-      }
+      clearHideTimer()
       if (clickTimerRef.current !== null) {
         window.clearTimeout(clickTimerRef.current)
       }
@@ -487,7 +569,7 @@ export function VideoPlayerModal({
         window.clearTimeout(osdTimerRef.current)
       }
     }
-  }, [])
+  }, [clearHideTimer])
 
   const anime4kEnabled = !useWebPlayer && settings.anime4kPreset !== 'off'
   const isAnime4KActive = anime4kEnabled && anime4kStatus.active
@@ -603,17 +685,17 @@ export function VideoPlayerModal({
         lastActivePresetRef.current = nextPreset
       }
       updateSettings.mutate({ anime4kPreset: nextPreset })
-      resetHideTimer()
+      showControlsAndResetTimer()
     },
-    [updateSettings, resetHideTimer]
+    [updateSettings, showControlsAndResetTimer]
   )
 
   const handleSelectAnime4KTier = useCallback(
     (nextTier: Anime4KTier) => {
       updateSettings.mutate({ anime4kTier: nextTier })
-      resetHideTimer()
+      showControlsAndResetTimer()
     },
-    [updateSettings, resetHideTimer]
+    [updateSettings, showControlsAndResetTimer]
   )
 
   const toggleAnime4KHotkey = useCallback(() => {
@@ -646,6 +728,7 @@ export function VideoPlayerModal({
   useEffect(() => {
     const handleFsChange = (): void => {
       setIsFullscreen(Boolean(document.fullscreenElement))
+      setIsHoveringBottomBar(false)
       anime4kControllerRef.current?.resize()
     }
     document.addEventListener('fullscreenchange', handleFsChange)
@@ -686,6 +769,9 @@ export function VideoPlayerModal({
       setCurrentTime(0)
       setDuration(0)
       setBufferedEnd(0)
+      setIsPlaying(false)
+      setControlsVisible(true)
+      setIsHoveringBottomBar(false)
       setIsBuffering(true)
       setVideoHasFrame(false)
       setAnime4kStatus((prev) => ({ ...prev, active: false }))
@@ -840,14 +926,14 @@ export function VideoPlayerModal({
     if (!video || useWebPlayer) {
       return
     }
-    resetHideTimer()
+    showControlsAndResetTimer()
     if (video.paused) {
       void video.play().catch(() => {})
     } else {
       video.pause()
       persistProgressNow()
     }
-  }, [useWebPlayer, resetHideTimer, persistProgressNow])
+  }, [useWebPlayer, showControlsAndResetTimer, persistProgressNow])
 
   const seekBy = useCallback(
     (deltaSec: number) => {
@@ -859,9 +945,9 @@ export function VideoPlayerModal({
       const next = Math.max(0, Math.min(maxDur || 0, video.currentTime + deltaSec))
       video.currentTime = next
       setCurrentTime(next)
-      resetHideTimer()
+      showControlsAndResetTimer()
     },
-    [useWebPlayer, duration, resetHideTimer]
+    [useWebPlayer, duration, showControlsAndResetTimer]
   )
 
   const seekTo = useCallback(
@@ -874,9 +960,9 @@ export function VideoPlayerModal({
       const clamped = Math.max(0, Math.min(maxDur || 0, targetSec))
       video.currentTime = clamped
       setCurrentTime(clamped)
-      resetHideTimer()
+      showControlsAndResetTimer()
     },
-    [useWebPlayer, duration, resetHideTimer]
+    [useWebPlayer, duration, showControlsAndResetTimer]
   )
 
   const openingSegment = currentEpisode?.segments?.opening ?? null
@@ -1003,9 +1089,9 @@ export function VideoPlayerModal({
       }
       setIsMuted(clamped === 0)
       updateSettings.mutate({ volume: clamped })
-      resetHideTimer()
+      showControlsAndResetTimer()
     },
-    [updateSettings, resetHideTimer]
+    [updateSettings, showControlsAndResetTimer]
   )
 
   const toggleMute = useCallback(() => {
@@ -1014,15 +1100,15 @@ export function VideoPlayerModal({
     if (videoRef.current) {
       videoRef.current.muted = nextMuted
     }
-    resetHideTimer()
-  }, [isMuted, resetHideTimer])
+    showControlsAndResetTimer()
+  }, [isMuted, showControlsAndResetTimer])
 
   const cycleAspectRatio = useCallback(() => {
     const idx = ASPECT_RATIO_ORDER.indexOf(settings.aspectRatio)
     const next = ASPECT_RATIO_ORDER[(idx + 1) % ASPECT_RATIO_ORDER.length]
     updateSettings.mutate({ aspectRatio: next })
-    resetHideTimer()
-  }, [settings.aspectRatio, updateSettings, resetHideTimer])
+    showControlsAndResetTimer()
+  }, [settings.aspectRatio, updateSettings, showControlsAndResetTimer])
 
   const handleChangeSpeed = (rate: number): void => {
     if (videoRef.current) {
@@ -1164,10 +1250,15 @@ export function VideoPlayerModal({
   }
 
   const handleVideoClick = (): void => {
-    setSpeedMenuOpen(false)
-    setQualityMenuOpen(false)
-    setSettingsOpen(false)
-    setAnime4kMenuOpen(false)
+    if (hasOpenMenu) {
+      setSpeedMenuOpen(false)
+      setQualityMenuOpen(false)
+      setSettingsOpen(false)
+      setAnime4kMenuOpen(false)
+      setEpisodesDrawerOpen(false)
+      showControlsAndResetTimer()
+      return
+    }
     if (clickTimerRef.current !== null) {
       window.clearTimeout(clickTimerRef.current)
       clickTimerRef.current = null
@@ -1187,8 +1278,11 @@ export function VideoPlayerModal({
     !useWebPlayer &&
     duration > 0 &&
     ((settings.skipMode === 'auto' && Boolean(activeSegment)) ||
-      (settings.skipMode === 'custom' && controlsVisible) ||
-      (settings.skipMode === 'auto' && !openingSegment && !endingSegment && controlsVisible))
+      (settings.skipMode === 'custom' && effectiveControlsVisible) ||
+      (settings.skipMode === 'auto' &&
+        !openingSegment &&
+        !endingSegment &&
+        effectiveControlsVisible))
 
   const skipPillLabel =
     settings.skipMode === 'auto' && activeSegment
@@ -1245,18 +1339,6 @@ export function VideoPlayerModal({
     setIsDraggingSplit(false)
   }
 
-  const effectiveControlsVisible =
-    useWebPlayer ||
-    !isPlaying ||
-    controlsVisible ||
-    episodesDrawerOpen ||
-    settingsOpen ||
-    speedMenuOpen ||
-    qualityMenuOpen ||
-    anime4kMenuOpen ||
-    isScrubbing ||
-    isDraggingSplit
-
   const episodeTitle = currentEpisode ? getEpisodeTitle(currentEpisode) : ''
 
   useEffect(() => {
@@ -1278,7 +1360,9 @@ export function VideoPlayerModal({
     <div
       ref={containerRef}
       data-player-overlay="true"
-      onMouseMove={resetHideTimer}
+      onMouseEnter={handleContainerMouseEnter}
+      onMouseMove={handleContainerMouseMove}
+      onMouseLeave={handleContainerMouseLeave}
       className={`fixed inset-x-0 bottom-0 z-50 flex flex-col bg-black text-white select-none ${
         isFullscreen ? 'top-0' : 'top-[var(--anix-titlebar-height)]'
       } ${!effectiveControlsVisible ? 'cursor-none' : ''}`}
@@ -1431,7 +1515,7 @@ export function VideoPlayerModal({
               setAutoNextSec(null)
               setIsPlaying(true)
               setIsBuffering(false)
-              resetHideTimer()
+              showControlsAndResetTimer()
             }}
             onPause={() => {
               setIsPlaying(false)
@@ -1439,6 +1523,7 @@ export function VideoPlayerModal({
             }}
             onWaiting={() => setIsBuffering(true)}
             onPlaying={() => {
+              setIsPlaying(true)
               setIsBuffering(false)
               setVideoHasFrame(true)
             }}
@@ -1477,7 +1562,7 @@ export function VideoPlayerModal({
               isAnime4KActive && !isSplitCompareActive
                 ? 'pointer-events-none opacity-0'
                 : 'opacity-100'
-            }`}
+            } ${!effectiveControlsVisible ? 'cursor-none' : ''}`}
           />
 
           {anime4kEnabled && (
@@ -1491,7 +1576,7 @@ export function VideoPlayerModal({
               }}
               className={`absolute inset-0 h-full w-full ${ASPECT_RATIO_CLASSES[settings.aspectRatio]} ${
                 isAnime4KActive ? 'opacity-100' : 'pointer-events-none opacity-0'
-              }`}
+              } ${!effectiveControlsVisible ? 'cursor-none' : ''}`}
             />
           )}
 
@@ -1543,12 +1628,7 @@ export function VideoPlayerModal({
           />
 
           <header
-            onMouseEnter={() => {
-              isHoveringControlsRef.current = true
-            }}
-            onMouseLeave={() => {
-              isHoveringControlsRef.current = false
-            }}
+            aria-hidden={!effectiveControlsVisible}
             className={`absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-4 px-5 py-4 transition-opacity duration-200 ${
               effectiveControlsVisible
                 ? 'pointer-events-auto opacity-100'
@@ -1611,75 +1691,80 @@ export function VideoPlayerModal({
             </div>
           </header>
 
-          <div
-            onMouseEnter={() => {
-              isHoveringControlsRef.current = true
-            }}
-            onMouseLeave={() => {
-              isHoveringControlsRef.current = false
-            }}
-            className={`pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-7 transition-opacity duration-200 ${
-              effectiveControlsVisible || isBuffering || extractQuery.isPending
-                ? 'opacity-100'
-                : 'opacity-0'
-            }`}
-          >
-            {effectiveControlsVisible && (
-              <button
-                type="button"
-                disabled={!prevEpisode}
-                onClick={() => prevEpisode && switchToEpisode(prevEpisode)}
-                aria-label="Предыдущая серия"
-                className="pointer-events-auto flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md transition-colors hover:bg-black/75 disabled:cursor-not-allowed disabled:opacity-30"
-              >
-                <SkipBack className="h-5 w-5 fill-current" />
-              </button>
-            )}
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-7">
+            <button
+              type="button"
+              disabled={!prevEpisode}
+              tabIndex={effectiveControlsVisible ? 0 : -1}
+              aria-hidden={!effectiveControlsVisible}
+              onClick={(event) => {
+                event.currentTarget.blur()
+                if (prevEpisode) {
+                  switchToEpisode(prevEpisode)
+                }
+              }}
+              aria-label="Предыдущая серия"
+              className={`flex h-12 w-12 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md transition-opacity duration-200 hover:bg-black/75 ${
+                effectiveControlsVisible
+                  ? 'pointer-events-auto cursor-pointer opacity-100 disabled:cursor-not-allowed disabled:opacity-30'
+                  : 'pointer-events-none opacity-0'
+              }`}
+            >
+              <SkipBack className="h-5 w-5 fill-current" />
+            </button>
 
             {extractQuery.isPending || isBuffering ? (
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-black/55 backdrop-blur-md">
+              <div className="pointer-events-none flex h-16 w-16 items-center justify-center rounded-2xl bg-black/55 backdrop-blur-md">
                 <Loader2 className="h-8 w-8 animate-spin text-white" />
               </div>
             ) : (
-              effectiveControlsVisible && (
-                <button
-                  type="button"
-                  onClick={togglePlayPause}
-                  aria-label={isPlaying ? 'Пауза' : 'Воспроизвести'}
-                  className="pointer-events-auto flex h-16 w-16 cursor-pointer items-center justify-center rounded-2xl bg-[#F2F2F5] text-[#111113] shadow-2xl transition-transform hover:scale-105 hover:bg-white active:scale-95"
-                >
-                  {isPlaying ? (
-                    <Pause className="h-7 w-7 fill-current" />
-                  ) : (
-                    <Play className="ml-0.5 h-7 w-7 fill-current" />
-                  )}
-                </button>
-              )
-            )}
-
-            {effectiveControlsVisible && (
               <button
                 type="button"
-                disabled={!nextEpisode}
-                onClick={() => nextEpisode && switchToEpisode(nextEpisode)}
-                aria-label="Следующая серия"
-                className="pointer-events-auto flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md transition-colors hover:bg-black/75 disabled:cursor-not-allowed disabled:opacity-30"
+                tabIndex={effectiveControlsVisible ? 0 : -1}
+                aria-hidden={!effectiveControlsVisible}
+                onClick={(event) => {
+                  event.currentTarget.blur()
+                  togglePlayPause()
+                }}
+                aria-label={isPlaying ? 'Пауза' : 'Воспроизвести'}
+                className={`flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F2F2F5] text-[#111113] shadow-2xl transition-[opacity,transform,background-color] duration-200 hover:scale-105 hover:bg-white active:scale-95 ${
+                  effectiveControlsVisible
+                    ? 'pointer-events-auto cursor-pointer opacity-100'
+                    : 'pointer-events-none opacity-0'
+                }`}
               >
-                <SkipForward className="h-5 w-5 fill-current" />
+                {isPlaying ? (
+                  <Pause className="h-7 w-7 fill-current" />
+                ) : (
+                  <Play className="ml-0.5 h-7 w-7 fill-current" />
+                )}
               </button>
             )}
+
+            <button
+              type="button"
+              disabled={!nextEpisode}
+              tabIndex={effectiveControlsVisible ? 0 : -1}
+              aria-hidden={!effectiveControlsVisible}
+              onClick={(event) => {
+                event.currentTarget.blur()
+                if (nextEpisode) {
+                  switchToEpisode(nextEpisode)
+                }
+              }}
+              aria-label="Следующая серия"
+              className={`flex h-12 w-12 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md transition-opacity duration-200 hover:bg-black/75 ${
+                effectiveControlsVisible
+                  ? 'pointer-events-auto cursor-pointer opacity-100 disabled:cursor-not-allowed disabled:opacity-30'
+                  : 'pointer-events-none opacity-0'
+              }`}
+            >
+              <SkipForward className="h-5 w-5 fill-current" />
+            </button>
           </div>
 
           {autoNextSec !== null && nextEpisode && (
-            <div
-              onMouseEnter={() => {
-                isHoveringControlsRef.current = true
-              }}
-              onMouseLeave={() => {
-                isHoveringControlsRef.current = false
-              }}
-              className="absolute right-6 bottom-28 z-30 flex items-center gap-3 rounded-2xl border border-white/15 bg-black/85 px-4 py-3 text-xs text-white shadow-2xl backdrop-blur-md"
-            >
+            <div className="absolute right-6 bottom-28 z-30 flex items-center gap-3 rounded-2xl border border-white/15 bg-black/85 px-4 py-3 text-xs text-white shadow-2xl backdrop-blur-md">
               <div>
                 <div className="font-semibold">Следующая серия через {autoNextSec}с</div>
                 <div className="mt-0.5 text-zinc-400">{getEpisodeTitle(nextEpisode)}</div>
@@ -1706,12 +1791,6 @@ export function VideoPlayerModal({
 
           {showSkipPill && (
             <div
-              onMouseEnter={() => {
-                isHoveringControlsRef.current = true
-              }}
-              onMouseLeave={() => {
-                isHoveringControlsRef.current = false
-              }}
               className={`absolute right-6 z-20 transition-all duration-200 ${
                 effectiveControlsVisible ? 'bottom-28' : 'bottom-8'
               }`}
@@ -1728,11 +1807,15 @@ export function VideoPlayerModal({
           )}
 
           <footer
+            ref={footerRef}
+            aria-hidden={!effectiveControlsVisible}
             onMouseEnter={() => {
-              isHoveringControlsRef.current = true
+              if (effectiveControlsVisible) {
+                setIsHoveringBottomBar(true)
+              }
             }}
             onMouseLeave={() => {
-              isHoveringControlsRef.current = false
+              setIsHoveringBottomBar(false)
             }}
             className={`absolute inset-x-0 bottom-0 z-20 space-y-3 px-6 pt-2 pb-5 transition-opacity duration-200 ${
               effectiveControlsVisible
@@ -1889,7 +1972,7 @@ export function VideoPlayerModal({
                     setSpeedMenuOpen(false)
                     setQualityMenuOpen(false)
                     setSettingsOpen(false)
-                    resetHideTimer()
+                    showControlsAndResetTimer()
                   }}
                   title="Улучшение изображения Anime4K и фильтры (клавиша U)"
                   className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold backdrop-blur-md transition-colors ${
@@ -1979,7 +2062,7 @@ export function VideoPlayerModal({
               splitCompare={splitCompare}
               onToggleSplitCompare={() => {
                 setSplitCompare((prev) => !prev)
-                resetHideTimer()
+                showControlsAndResetTimer()
               }}
               onTabChange={setAnime4kPanelTab}
               onSelectPreset={handleSelectAnime4KPreset}
@@ -1994,27 +2077,13 @@ export function VideoPlayerModal({
                 updateSettings.mutate({ videoFilters: { ...DEFAULT_VIDEO_FILTERS } })
               }}
               onClose={() => setAnime4kMenuOpen(false)}
-              onMouseEnter={() => {
-                isHoveringControlsRef.current = true
-              }}
-              onMouseLeave={() => {
-                isHoveringControlsRef.current = false
-              }}
             />
           )}
         </div>
       )}
 
       {settingsOpen && (
-        <div
-          onMouseEnter={() => {
-            isHoveringControlsRef.current = true
-          }}
-          onMouseLeave={() => {
-            isHoveringControlsRef.current = false
-          }}
-          className="absolute top-16 right-5 z-30 w-80 rounded-2xl border border-white/12 bg-[#141417]/95 p-4 text-xs shadow-2xl backdrop-blur-md"
-        >
+        <div className="absolute top-16 right-5 z-30 w-80 rounded-2xl border border-white/12 bg-[#141417]/95 p-4 text-xs shadow-2xl backdrop-blur-md">
           <div className="mb-3 flex items-center justify-between">
             <span className="text-sm font-semibold text-white">Настройки плеера</span>
             <button
@@ -2037,6 +2106,7 @@ export function VideoPlayerModal({
                   onClick={() => {
                     setForcedWebMode(false)
                     setCodecFallbackReason(null)
+                    setIsHoveringBottomBar(false)
                     updateSettings.mutate({ playerMode: 'builtin' })
                   }}
                   className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 font-medium transition-colors ${
@@ -2050,7 +2120,10 @@ export function VideoPlayerModal({
                 </button>
                 <button
                   type="button"
-                  onClick={() => updateSettings.mutate({ playerMode: 'web' })}
+                  onClick={() => {
+                    setIsHoveringBottomBar(false)
+                    updateSettings.mutate({ playerMode: 'web' })
+                  }}
                   className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 font-medium transition-colors ${
                     useWebPlayer
                       ? 'bg-[#4A4259] text-white'
@@ -2162,15 +2235,7 @@ export function VideoPlayerModal({
       )}
 
       {episodesDrawerOpen && (
-        <div
-          onMouseEnter={() => {
-            isHoveringControlsRef.current = true
-          }}
-          onMouseLeave={() => {
-            isHoveringControlsRef.current = false
-          }}
-          className="absolute inset-y-0 right-0 z-30 flex w-80 flex-col border-l border-white/12 bg-[#141417]/95 shadow-2xl backdrop-blur-md"
-        >
+        <div className="absolute inset-y-0 right-0 z-30 flex w-80 flex-col border-l border-white/12 bg-[#141417]/95 shadow-2xl backdrop-blur-md">
           <div className="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
             <span className="text-sm font-semibold text-white">
               Серии ({sortedEpisodes.length})

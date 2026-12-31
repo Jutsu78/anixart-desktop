@@ -38,8 +38,8 @@ interface Anime4KPanelProps {
   onCommitFilters: (filters: VideoFilters) => void
   onResetFilters: () => void
   onClose: () => void
-  onMouseEnter: () => void
-  onMouseLeave: () => void
+  onMouseEnter?: () => void
+  onMouseLeave?: () => void
 }
 
 function getOptionButtonClass(isSelected: boolean, accent: 'neutral' | 'green' | 'warm'): string {
